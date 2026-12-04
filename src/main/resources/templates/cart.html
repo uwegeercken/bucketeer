@@ -75,20 +75,22 @@
                             aria-label="Close" th:aria-label="#{btn.close}"></button>
                 </div>
                 <div class="modal-body">
-                    <div id="cartDeleteCount" class="small mb-2"></div>
-                    <div id="cartDeleteProgress" class="align-items-center gap-2 mb-2" style="display:none;">
+                    <div class="small" th:text="#{cart.modal.delete.question}">Delete the objects of the selected batches permanently?</div>
+                    <div id="cartDeleteCount" class="small font-monospace mt-2"></div>
+                    <div class="small text-muted mt-2" th:text="#{confirm.irreversible}">This cannot be undone.</div>
+                    <div id="cartDeleteProgress" class="align-items-center gap-2 mt-2" style="display:none;">
                         <div class="progress flex-grow-1" style="height:10px;">
                             <div id="cartDeleteProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-danger"
                                  role="progressbar" style="width:0%"></div>
                         </div>
                         <span id="cartDeleteProgressPct" class="small font-monospace text-end" style="min-width:3.5em;">0%</span>
                     </div>
-                    <div id="cartDeleteError" class="alert alert-danger py-1 px-2 mb-2" style="display:none; font-size:0.82rem;"></div>
-                    <div id="cartDeleteResult" class="alert alert-success py-1 px-2 mb-0" style="display:none; font-size:0.82rem;"></div>
+                    <div id="cartDeleteError" class="alert alert-danger py-1 px-2 mt-2 mb-0" style="display:none; font-size:0.82rem;"></div>
+                    <div id="cartDeleteResult" class="alert alert-success py-1 px-2 mt-2 mb-0" style="display:none; font-size:0.82rem;"></div>
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" th:text="#{btn.cancel}">Cancel</button>
-                    <button type="button" class="btn btn-sm btn-danger" id="cartDeleteConfirmBtn" th:text="#{btn.delete}">Delete</button>
+                    <button type="button" class="btn btn-sm btn-danger" id="cartDeleteConfirmBtn" th:text="#{btn.deleteSelected}">Delete selected objects</button>
                 </div>
             </div>
         </div>
@@ -105,6 +107,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script th:inline="javascript">
     const labelConfirmClear = /*[[#{cart.confirm.clear}]]*/ 'Clear all items from selection?';
+    const labelClearTitle   = /*[[#{cart.clear}]]*/ 'Clear selection';
     const labelRemove         = /*[[#{cart.remove}]]*/ 'Remove from selection';
     const labelRenderProgress = /*[[#{cart.renderProgress}]]*/ 'Rendering {0} of {1} objects...';
     const labelBatchCount      = /*[[#{cart.batch.count}]]*/ '{0} objects';
@@ -137,10 +140,16 @@
         }).then(() => location.reload());
     }
 
-    function clearCart() {
-        if (!confirm(labelConfirmClear)) return;
-        fetch('/api/cart/clear', { method: 'POST' })
-            .then(() => location.reload());
+    async function clearCart() {
+        const ok = await ConfirmModal.open({
+            title: labelClearTitle,
+            message: labelConfirmClear,
+            onConfirm: async () => {
+                const res = await fetch('/api/cart/clear', { method: 'POST' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+            }
+        });
+        if (ok) location.reload();
     }
 
     function escHtml(s) {

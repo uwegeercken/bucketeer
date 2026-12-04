@@ -309,6 +309,8 @@
     const labelNoCombo      = /*[[#{msg.noComboEntries}]]*/ 'No entries found';
     const labelClearHistoryConfirm = /*[[#{msg.clearHistoryConfirm}]]*/ 'Clear all search history?';
     const labelClearFilterHistoryConfirm = /*[[#{msg.clearFilterHistoryConfirm}]]*/ 'Clear all filter history?';
+    const labelClearHistoryTitle = /*[[#{btn.clearHistory}]]*/ 'Clear search history';
+    const labelClearFilterHistoryTitle = /*[[#{btn.clearFilterHistory}]]*/ 'Clear filter history';
     const labelLimitReached = /*[[#{msg.queryLimitReached}]]*/ 'limit reached';
     const labelDeleteFav    = /*[[#{btn.deleteFavorite}]]*/ 'Delete favorite';
     const labelDeleteHist   = /*[[#{btn.deleteHistoryEntry}]]*/ 'Delete history entry';
@@ -627,8 +629,9 @@
         refreshComboDropdown();
     }
 
-    function clearHistory() {
-        if (!confirm(labelClearHistoryConfirm)) return;
+    async function clearHistory() {
+        if (!await ConfirmModal.open({ title: labelClearHistoryTitle, message: labelClearHistoryConfirm,
+                                       irreversible: true })) return;
         saveHistory([]);
         refreshComboDropdown();
         updateClearHistoryBtn();
@@ -660,8 +663,9 @@
         updateClearFilterHistoryBtn();
     }
 
-    function clearFilterHistory() {
-        if (!confirm(labelClearFilterHistoryConfirm)) return;
+    async function clearFilterHistory() {
+        if (!await ConfirmModal.open({ title: labelClearFilterHistoryTitle, message: labelClearFilterHistoryConfirm,
+                                       irreversible: true })) return;
         saveFilterHistory([]);
         updateClearFilterHistoryBtn();
         closeFilterDropdown();

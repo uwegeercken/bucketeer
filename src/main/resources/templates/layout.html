@@ -1306,6 +1306,99 @@
         })();
     </script>
 
+    <!-- Generic confirmation dialog. Part of the footer so that every page has it.
+         Layout standard for all confirmation dialogs: question (small), optional detail
+         (monospace), optional "cannot be undone" hint, error box below. -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-semibold" id="confirmModalLabel"></h6>
+                    <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="modal"
+                            aria-label="Close" th:aria-label="#{btn.close}"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="confirmModalMessage" class="small"></div>
+                    <div id="confirmModalDetail" class="small font-monospace text-break mt-2" style="display:none;"></div>
+                    <div id="confirmModalHint" class="small text-muted mt-2" style="display:none;"
+                         th:text="#{confirm.irreversible}">This cannot be undone.</div>
+                    <div id="confirmModalError" class="alert alert-danger py-1 px-2 mt-2 mb-0" style="display:none; font-size:0.82rem;"></div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" th:text="#{btn.cancel}">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-danger" id="confirmModalConfirmBtn">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        /*
+         * ConfirmModal.open({ title, message, detail, confirmLabel, danger = true,
+         *                     irreversible = false, onConfirm })
+         * Replaces the browser's confirm(). Resolves to true once confirmed (and, if given,
+         * once onConfirm has finished), false when the dialog is dismissed. If onConfirm
+         * throws, the error is shown in the dialog and the user can retry or cancel.
+         */
+        window.ConfirmModal = (function() {
+            const opErrorLabel = /*[[#{msg.opError}]]*/ 'Operation failed:';
+            let current = null;
+
+            function el(id) { return document.getElementById(id); }
+
+            function open(opts) {
+                const o = opts || {};
+                return new Promise(resolve => {
+                    current = { opts: o, resolve: resolve, done: false };
+                    el('confirmModalLabel').textContent = o.title || '';
+                    el('confirmModalMessage').textContent = o.message || '';
+                    const detail = el('confirmModalDetail');
+                    detail.textContent = o.detail || '';
+                    detail.style.display = o.detail ? '' : 'none';
+                    el('confirmModalHint').style.display = o.irreversible ? '' : 'none';
+                    el('confirmModalError').style.display = 'none';
+                    const btn = el('confirmModalConfirmBtn');
+                    btn.textContent = o.confirmLabel || o.title || 'OK';
+                    btn.className = 'btn btn-sm ' + (o.danger === false ? 'btn-primary' : 'btn-danger');
+                    btn.disabled = false;
+                    bootstrap.Modal.getOrCreateInstance(el('confirmModal')).show();
+                });
+            }
+
+            async function onConfirmClick() {
+                if (!current) return;
+                const c = current;
+                const btn = el('confirmModalConfirmBtn');
+                if (typeof c.opts.onConfirm === 'function') {
+                    btn.disabled = true;
+                    try {
+                        await c.opts.onConfirm();
+                    } catch (e) {
+                        const err = el('confirmModalError');
+                        err.textContent = opErrorLabel + ' ' + (e && e.message ? e.message : e);
+                        err.style.display = 'block';
+                        btn.disabled = false;
+                        return;
+                    }
+                }
+                c.done = true;
+                bootstrap.Modal.getOrCreateInstance(el('confirmModal')).hide();
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                el('confirmModalConfirmBtn').addEventListener('click', onConfirmClick);
+                el('confirmModal').addEventListener('hidden.bs.modal', () => {
+                    if (!current) return;
+                    const c = current;
+                    current = null;
+                    c.resolve(c.done);
+                });
+            });
+
+            return { open: open };
+        })();
+    </script>
+
 </footer>
 
 <!-- Move modal fragment (shared by selection and query results pages) -->
@@ -1624,8 +1717,10 @@
                             aria-label="Close" th:aria-label="#{btn.close}"></button>
                 </div>
                 <div class="modal-body">
-                    <div id="deleteModalMessage" class="text-break font-monospace small mb-2"></div>
-                    <div id="deleteModalError" class="alert alert-danger py-1 px-2 mb-0" style="display:none; font-size:0.82rem;"></div>
+                    <div class="small" th:text="#{modal.delete.message}">Delete this object permanently?</div>
+                    <div id="deleteModalMessage" class="small font-monospace text-break mt-2"></div>
+                    <div class="small text-muted mt-2" th:text="#{confirm.irreversible}">This cannot be undone.</div>
+                    <div id="deleteModalError" class="alert alert-danger py-1 px-2 mt-2 mb-0" style="display:none; font-size:0.82rem;"></div>
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" th:text="#{btn.cancel}">Cancel</button>
@@ -1718,7 +1813,6 @@
             copied:   /*[[#{btn.copied}]]*/ 'Copied',
             opError:  /*[[#{msg.opError}]]*/ 'Operation failed:',
             noTags:   /*[[#{modal.tags.noTags}]]*/ 'No tags set for this object.',
-            delete:   /*[[#{modal.delete.message}]]*/ 'Delete this object permanently?\n\n{0}',
             previewTitle: /*[[#{modal.preview.title}]]*/ 'File preview',
             previewLoading: /*[[#{modal.preview.loading}]]*/ 'Loading...',
             previewError: /*[[#{modal.preview.error}]]*/ 'Failed to load preview',
@@ -2208,8 +2302,7 @@
 
             function openDeleteModal(bucket, key) {
                 pendingDelete = { bucket: bucket, key: key };
-                document.getElementById('deleteModalMessage').textContent =
-                    rowMenuLabels.delete.replace('{0}', key);
+                document.getElementById('deleteModalMessage').textContent = key;
                 const errEl = document.getElementById('deleteModalError');
                 errEl.style.display = 'none';
                 new bootstrap.Modal(document.getElementById('deleteModal')).show();

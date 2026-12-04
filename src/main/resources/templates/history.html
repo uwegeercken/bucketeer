@@ -77,17 +77,17 @@
     </div>
 
     <!-- Undo Move Modal -->
-    <div class="modal fade" id="undoMoveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="undoMoveModal" tabindex="-1" aria-labelledby="undoMoveModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header py-2">
-                    <h6 class="modal-title fw-semibold" th:text="#{history.undo}">Undo move</h6>
+                    <h6 class="modal-title fw-semibold" id="undoMoveModalLabel" th:text="#{history.undo}">Undo move</h6>
                     <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="modal"
                             aria-label="Close" th:aria-label="#{btn.close}"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="small mb-2" th:text="#{history.undo.confirm}">Move the object back to its original location?</div>
-                    <div class="small text-muted" id="undoMoveInfo"></div>
+                    <div class="small" th:text="#{history.undo.confirm}">Move the object back to its original location?</div>
+                    <div class="small text-muted mt-2" id="undoMoveInfo"></div>
                     <div class="small font-monospace text-break"><span class="text-muted" th:text="#{history.undo.from}">From</span>: <span id="undoMoveFrom"></span></div>
                     <div class="small font-monospace text-break"><span class="text-muted" th:text="#{history.undo.to}">To</span>: <span id="undoMoveTo"></span></div>
                     <div id="undoMoveError" class="alert alert-danger py-1 px-2 mt-2 mb-0" style="display:none; font-size:0.82rem;"></div>
@@ -96,24 +96,6 @@
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" th:text="#{btn.cancel}">Cancel</button>
                     <button type="button" class="btn btn-sm btn-primary" id="undoMoveConfirmBtn" th:text="#{history.undo}">Undo move</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Clear History Modal -->
-    <div class="modal fade" id="clearHistoryModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header py-2">
-                    <h6 class="modal-title fw-semibold" th:text="#{history.clear}">Clear history</h6>
-                    <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="modal"
-                            aria-label="Close" th:aria-label="#{btn.close}"></button>
-                </div>
-                <div class="modal-body" th:text="#{history.confirm.clear}">Delete all action history entries?</div>
-                <div class="modal-footer py-2">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" th:text="#{btn.cancel}">Cancel</button>
-                    <button type="button" class="btn btn-sm btn-danger" id="clearHistoryConfirmBtn" th:text="#{history.clear}">Clear history</button>
                 </div>
             </div>
         </div>
@@ -128,7 +110,9 @@
     const historyLabels = {
         undoDone:    /*[[#{history.undo.done}]]*/ 'Object moved back.',
         undoSkipped: /*[[#{history.undo.skipped}]]*/ 'An object already exists at the original location - nothing was moved.',
-        opError:     /*[[#{msg.opError}]]*/ 'Operation failed:'
+        opError:     /*[[#{msg.opError}]]*/ 'Operation failed:',
+        clearTitle:  /*[[#{history.clear}]]*/ 'Clear history',
+        clearConfirm: /*[[#{history.confirm.clear}]]*/ 'Delete all action history entries?'
     };
 
     // --- Anzeigen: Query fuer genau diesen Schluessel auf der Hauptseite ---
@@ -234,14 +218,18 @@
     });
     document.getElementById('undoMoveConfirmBtn').addEventListener('click', confirmUndo);
 
-    function openClearHistoryModal() {
-        new bootstrap.Modal(document.getElementById('clearHistoryModal')).show();
+    async function openClearHistoryModal() {
+        const ok = await ConfirmModal.open({
+            title: historyLabels.clearTitle,
+            message: historyLabels.clearConfirm,
+            irreversible: true,
+            onConfirm: async () => {
+                const res = await fetch('/api/history/clear', { method: 'POST' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+            }
+        });
+        if (ok) location.reload();
     }
-
-    document.getElementById('clearHistoryConfirmBtn').addEventListener('click', async () => {
-        await fetch('/api/history/clear', { method: 'POST' });
-        location.reload();
-    });
 </script>
 
 <th:block th:replace="~{layout :: uploadModal}"></th:block>

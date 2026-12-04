@@ -78,7 +78,8 @@
                         </a>
                         <form th:action="@{/config/server/{name}/delete(name=${server.name()})}"
                               method="post" class="d-inline"
-                              onsubmit="return confirm(labelConfirmDelete)">
+                              th:data-server-name="${server.name()}"
+                              onsubmit="return confirmServerDelete(this)">
                             <button type="submit" class="btn btn-sm btn-outline-danger btn-icon"
                                     th:title="#{config.action.delete}" title="Delete"
                                     th:aria-label="#{config.action.delete}" aria-label="Delete">
@@ -99,6 +100,18 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script th:inline="javascript">
     const labelConfirmDelete = /*[[#{config.confirm.delete}]]*/ 'Delete this server?';
+    const labelDeleteServer  = /*[[#{config.action.delete}]]*/ 'Delete server';
+
+    // Asks via the shared confirmation dialog; the form is submitted only after confirmation.
+    function confirmServerDelete(form) {
+        ConfirmModal.open({
+            title: labelDeleteServer,
+            message: labelConfirmDelete,
+            detail: form.dataset.serverName,
+            irreversible: true
+        }).then(ok => { if (ok) form.submit(); });
+        return false;
+    }
 
     // Drag-and-drop reordering. Dragging starts only from the grip icon so the
     // buttons and links in the row stay normally clickable.

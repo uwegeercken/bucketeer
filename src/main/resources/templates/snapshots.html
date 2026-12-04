@@ -75,6 +75,7 @@
     const labelSnapshotActions = /*[[#{snapshot.actions}]]*/ 'Actions';
     const labelSnapshotCompareSel = /*[[#{snapshot.compareSelected}]]*/ 'Compare selected';
     const labelSnapshotConfirm = /*[[#{snapshot.confirm.delete}]]*/ 'Delete this snapshot?';
+    const labelSnapshotDelete  = /*[[#{snapshot.delete}]]*/ 'Delete snapshot';
     const labelSnapshotEmpty   = /*[[#{snapshot.empty}]]*/ 'No snapshots saved yet.';
     const labelDiffAdded       = /*[[#{snapshot.diff.added}]]*/ 'Added';
     const labelDiffRemoved     = /*[[#{snapshot.diff.removed}]]*/ 'Removed';
@@ -178,9 +179,20 @@
     }
 
     async function deleteSnapshot(id) {
-        if (!confirm(labelSnapshotConfirm)) return;
-        await fetch('/api/snapshots/' + id, { method: 'DELETE' });
-        loadSnapshots();
+        const ok = await ConfirmModal.open({
+            title: labelSnapshotDelete,
+            message: labelSnapshotConfirm,
+            detail: (() => {
+                const s = snapshotsData.find(x => x.id === id);
+                return s ? s.serverName + ' / ' + s.bucket + ' / ' + (s.prefix || '') + ' · ' + formatDateTime(s.createdAt) : '';
+            })(),
+            irreversible: true,
+            onConfirm: async () => {
+                const res = await fetch('/api/snapshots/' + id, { method: 'DELETE' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+            }
+        });
+        if (ok) loadSnapshots();
     }
 
     async function revealSnapshot(id) {
