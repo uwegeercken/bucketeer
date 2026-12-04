@@ -142,8 +142,8 @@ public class ActionHistoryController {
                 "batchId",   e.batchId() != null ? e.batchId() : "",
                 "server",    e.server(),
                 "bucket",    e.bucket(),
-                "sourceKey", e.sourceKey(),
-                "targetKey", e.targetKey() != null ? e.targetKey() : "",
+                "sourceKey", sourceKeyOf(e),
+                "targetKey", targetKeyOf(e),
                 "status",    e.status().name()
         );
     }
@@ -155,9 +155,30 @@ public class ActionHistoryController {
                 "status",    statusKey(e.status()),
                 "server",    e.server(),
                 "bucket",    e.bucket(),
-                "sourceKey", e.sourceKey(),
-                "targetKey", e.targetKey() != null ? e.targetKey() : ""
+                "sourceKey", sourceKeyOf(e),
+                "targetKey", targetKeyOf(e)
         );
+    }
+
+    /**
+     * Ein Upload erzeugt ein Objekt - der Key gehoert in die Spalte "Ziel". Aeltere
+     * Upload-Eintraege im Log haben ihn noch in sourceKey; diese werden hier umgedeutet.
+     */
+    private static boolean isLegacyUpload(ActionEntry e) {
+        return e.action() == ActionEntry.Action.UPLOAD
+                && (e.targetKey() == null || e.targetKey().isEmpty());
+    }
+
+    static String sourceKeyOf(ActionEntry e) {
+        if (isLegacyUpload(e) || e.sourceKey() == null) {
+            return "";
+        }
+        return e.sourceKey();
+    }
+
+    static String targetKeyOf(ActionEntry e) {
+        String key = isLegacyUpload(e) ? e.sourceKey() : e.targetKey();
+        return key != null ? key : "";
     }
 
     private static String statusKey(ActionEntry.Status status) {

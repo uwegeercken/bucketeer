@@ -46,6 +46,48 @@ class ActionHistoryControllerTest {
         return captor.getValue();
     }
 
+    private static ActionEntry upload(String sourceKey, String targetKey) {
+        return new ActionEntry(java.time.Instant.parse("2026-12-04T10:00:00Z"), ActionEntry.Action.UPLOAD,
+                ActionEntry.Origin.RESULTS, null, "srv", "bucket", sourceKey, targetKey,
+                ActionEntry.Status.UPLOADED, null);
+    }
+
+    @Test
+    @DisplayName("historyJson shows the key of an upload as target, not as source")
+    void historyShowsUploadKeyAsTarget() {
+        when(actionHistory.list()).thenReturn(List.of(upload(null, "dir/a.txt")));
+
+        Map<String, Object> row = controller.historyJson().get(0);
+
+        assertThat(row.get("sourceKey")).isEqualTo("");
+        assertThat(row.get("targetKey")).isEqualTo("dir/a.txt");
+    }
+
+    @Test
+    @DisplayName("historyJson maps legacy upload entries with the key in sourceKey to the target column")
+    void historyMapsLegacyUploadKeyToTarget() {
+        when(actionHistory.list()).thenReturn(List.of(upload("dir/a.txt", null)));
+
+        Map<String, Object> row = controller.historyJson().get(0);
+
+        assertThat(row.get("sourceKey")).isEqualTo("");
+        assertThat(row.get("targetKey")).isEqualTo("dir/a.txt");
+    }
+
+    @Test
+    @DisplayName("historyJson keeps the key of a delete entry in the source column")
+    void historyKeepsDeleteKeyAsSource() {
+        when(actionHistory.list()).thenReturn(List.of(new ActionEntry(
+                java.time.Instant.parse("2026-12-04T10:00:00Z"), ActionEntry.Action.DELETE,
+                ActionEntry.Origin.RESULTS, null, "srv", "bucket", "dir/a.txt", null,
+                ActionEntry.Status.DELETED, null)));
+
+        Map<String, Object> row = controller.historyJson().get(0);
+
+        assertThat(row.get("sourceKey")).isEqualTo("dir/a.txt");
+        assertThat(row.get("targetKey")).isEqualTo("");
+    }
+
     @Test
     @DisplayName("undoMove moves the object from the target back to its original key and logs it")
     void undoMoveMovesBack() {

@@ -36,6 +36,12 @@ public class AppSettings {
     /** Sample count used while nothing is stored in the settings dialog. */
     public static final int DEFAULT_QUERY_SAMPLE_SIZE = 8;
 
+    /** Default number of entries kept in the action history. */
+    public static final int DEFAULT_ACTION_HISTORY_MAX = 1000;
+
+    /** Upper bound for the number of entries kept in the action history. */
+    public static final int MAX_ACTION_HISTORY_MAX = 10000;
+
     /** Stored value meaning "not set in the dialog - use the default". */
     private static final int QUERY_PARALLELISM_UNSET = -1;
 
@@ -57,6 +63,7 @@ public class AppSettings {
     private volatile int queryParallelism = QUERY_PARALLELISM_UNSET;
     private volatile int querySampleSize = QUERY_SAMPLE_SIZE_UNSET;
     private volatile List<LabelTemplate> labelTemplates = List.of();
+    private volatile int actionHistoryMax = DEFAULT_ACTION_HISTORY_MAX;
 
     @Autowired
     public AppSettings(S3Properties s3Properties) {
@@ -169,6 +176,24 @@ public class AppSettings {
         save();
     }
 
+    /** Maximum number of entries kept in the action history (1..10000, default 1000). */
+    public int getActionHistoryMax() {
+        return actionHistoryMax;
+    }
+
+    /**
+     * Stores the maximum number of action history entries. Values below 1 fall back to
+     * {@link #DEFAULT_ACTION_HISTORY_MAX}, values above {@link #MAX_ACTION_HISTORY_MAX} are capped.
+     */
+    public void setActionHistoryMax(int value) {
+        this.actionHistoryMax = clipActionHistoryMax(value);
+        save();
+    }
+
+    private static int clipActionHistoryMax(int value) {
+        return value >= 1 ? Math.min(value, MAX_ACTION_HISTORY_MAX) : DEFAULT_ACTION_HISTORY_MAX;
+    }
+
     public List<LabelTemplate> getLabelTemplates() {
         return labelTemplates;
     }
@@ -214,6 +239,7 @@ public class AppSettings {
                 "duckdbQuackEnabled", duckdbQuackEnabled,
                 "queryParallelism", getQueryParallelism(),
                 "querySampleSize", getQuerySampleSize(),
+                "actionHistoryMax", actionHistoryMax,
                 "labelTemplates", labelTemplatesToMaps(labelTemplates));
     }
 
@@ -259,6 +285,8 @@ public class AppSettings {
                 querySampleSize = v < 0 ? QUERY_SAMPLE_SIZE_UNSET
                         : Math.max(1, Math.min(v, MAX_QUERY_SAMPLE_SIZE));
             }
+            Object historyMax = data.get("actionHistoryMax");
+            if (historyMax instanceof Number n) actionHistoryMax = clipActionHistoryMax(n.intValue());
             Object variables = data.get("labelTemplates");
             if (variables instanceof List<?> list) {
                 List<LabelTemplate> parsed = new ArrayList<>();
@@ -291,6 +319,7 @@ public class AppSettings {
             data.put("queryParallelism", queryParallelism);
             // raw value: -1 means "not set in the dialog"
             data.put("querySampleSize", querySampleSize);
+            data.put("actionHistoryMax", actionHistoryMax);
             data.put("labelTemplates", labelTemplatesToMaps(labelTemplates));
             mapper.writeValue(settingsPath.toFile(), data);
         } catch (IOException e) {

@@ -88,6 +88,17 @@ class SettingsControllerTest {
     }
 
     @Test
+    @DisplayName("saveSettings applies the action history size")
+    void saveSettingsAppliesActionHistoryMax() {
+        when(appSettings.toMap()).thenReturn(Map.of("actionHistoryMax", 2500));
+
+        ResponseEntity<Map<String, Object>> resp = controller.saveSettings(Map.of("actionHistoryMax", 2500));
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(appSettings).setActionHistoryMax(2500);
+    }
+
+    @Test
     @DisplayName("saveSettings ignores unknown keys and non-numeric values")
     void saveSettingsIgnoresUnknownKeys() {
         ResponseEntity<Map<String, Object>> resp = controller.saveSettings(Map.of(

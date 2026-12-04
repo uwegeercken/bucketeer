@@ -195,6 +195,36 @@ class AppSettingsTest {
         assertThat(settings.getLabelTemplates()).hasSize(AppSettings.MAX_PREFIX_VARIABLES);
     }
 
+    @Test
+    @DisplayName("actionHistoryMax defaults to 1000 entries")
+    void actionHistoryMaxDefault() {
+        AppSettings settings = new AppSettings(tempPath(), 4);
+
+        assertThat(settings.getActionHistoryMax()).isEqualTo(1000);
+        assertThat(settings.toMap()).containsEntry("actionHistoryMax", 1000);
+    }
+
+    @Test
+    @DisplayName("actionHistoryMax falls back to the default below 1 and is capped at 10000")
+    void actionHistoryMaxIsClamped() {
+        AppSettings settings = new AppSettings(tempPath(), 4);
+
+        settings.setActionHistoryMax(0);
+        assertThat(settings.getActionHistoryMax()).isEqualTo(AppSettings.DEFAULT_ACTION_HISTORY_MAX);
+
+        settings.setActionHistoryMax(20000);
+        assertThat(settings.getActionHistoryMax()).isEqualTo(AppSettings.MAX_ACTION_HISTORY_MAX);
+    }
+
+    @Test
+    @DisplayName("actionHistoryMax survives a save/load round trip")
+    void actionHistoryMaxRoundTrip() {
+        Path path = tempPath();
+        new AppSettings(path, 4).setActionHistoryMax(2500);
+
+        assertThat(new AppSettings(path, 4).getActionHistoryMax()).isEqualTo(2500);
+    }
+
     private static Path tempPath() {
         return Path.of(System.getProperty("java.io.tmpdir"),
                 "bucketeer-appsettings-" + System.nanoTime() + ".json");

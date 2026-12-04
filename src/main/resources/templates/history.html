@@ -161,7 +161,7 @@
 
     function showHistoryObject(cell) {
         const d = cell.dataset;
-        const key = d.status === 'moved' ? d.target : d.source;
+        const key = (d.status === 'moved' || d.status === 'uploaded') ? d.target : d.source;
         const url = historySearchUrl(d.bucket, key);
         storeSearchFormState(d.server, d.bucket, key);
         const current = document.getElementById('headerServerSelect')?.value || '';

@@ -40,6 +40,7 @@ class BucketeerControllerTest {
 
     private BucketeerUseCase useCase;
     private RecordingDuckDb duckDb;
+    private RecordingActionHistory actionHistory;
     private BucketeerController controller;
     private S3StoragePort storage;
     private AppSettings appSettings;
@@ -55,7 +56,7 @@ class BucketeerControllerTest {
             }
         };
         storage = mock(S3StoragePort.class);
-        ActionHistory actionHistory = new RecordingActionHistory();
+        actionHistory = new RecordingActionHistory();
         appSettings = mock(AppSettings.class);
         when(appSettings.getMaxFileSizeMb()).thenReturn(100);
         controller = new BucketeerController(useCase, storage, sessionContext, duckDb,
@@ -155,6 +156,23 @@ class BucketeerControllerTest {
         org.mockito.Mockito.verify(storage, org.mockito.Mockito.never())
                 .putObject(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("uploadFile logs the uploaded object key as target key, not as source key")
+    void uploadLogsKeyAsTarget() {
+        MultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file", "a.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+
+        Map<String, Object> resp = controller.uploadFile(file, "server", "bucket", "dir/");
+
+        assertThat(resp.get("success")).isEqualTo(true);
+        assertThat(actionHistory.entries).hasSize(1);
+        ActionEntry entry = actionHistory.entries.get(0);
+        assertThat(entry.action()).isEqualTo(ActionEntry.Action.UPLOAD);
+        assertThat(entry.sourceKey()).isNull();
+        assertThat(entry.targetKey()).isEqualTo("dir/a.txt");
+        assertThat(entry.status()).isEqualTo(ActionEntry.Status.UPLOADED);
     }
 
     @Test

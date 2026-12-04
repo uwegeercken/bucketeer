@@ -411,6 +411,14 @@
                                 <span class="text-muted small" th:text="#{settings.filterHistoryMax.hint}">Max entries in filter history. 0 = disabled.</span>
                             </div>
                         </div>
+                        <div class="mt-3 mb-0">
+                            <label class="form-label fw-semibold small" for="actionHistoryMaxInput" th:text="#{settings.actionHistoryMax.label}">Action history size (entries)</label>
+                            <div class="d-flex align-items-center gap-3">
+                                <input type="number" id="actionHistoryMaxInput" class="form-control form-control-sm"
+                                       style="width: 100px;" min="1" max="10000" step="100"/>
+                                <span class="text-muted small" th:text="#{settings.actionHistoryMax.hint}">Max entries kept in the action history (server). Oldest entries are removed. 1–10000.</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="settings-group">
@@ -526,6 +534,7 @@
                 retentionDays: 30,
                 historyMax: 50,
                 filterHistoryMax: 20,
+                actionHistoryMax: 1000,
                 maxFileSize: 100,
                 maxRequestSize: 500,
                 scanMaxPrefixes: 200,
@@ -731,6 +740,8 @@
             function fillServerFields(data) {
                 document.getElementById('retentionDaysInput').value =
                     (data && data.snapshotRetentionDays) || DEFAULTS.retentionDays;
+                document.getElementById('actionHistoryMaxInput').value =
+                    (data && data.actionHistoryMax) || DEFAULTS.actionHistoryMax;
                 document.getElementById('maxFileSizeInput').value = (data && data.maxFileSizeMb) || DEFAULTS.maxFileSize;
                 document.getElementById('maxRequestSizeInput').value = (data && data.maxRequestSizeMb) || DEFAULTS.maxRequestSize;
                 document.getElementById('parallelismInput').value =
@@ -765,7 +776,7 @@
 
             function clearInvalid() {
                 var ids = ['pageSizeInput', 'maxObjectsSettingInput', 'retentionDaysInput', 'historyMaxInput',
-                           'filterHistoryMaxInput', 'maxFileSizeInput', 'maxRequestSizeInput',
+                           'filterHistoryMaxInput', 'actionHistoryMaxInput', 'maxFileSizeInput', 'maxRequestSizeInput',
                            'scanMaxPrefixesInput', 'scanMaxDepthInput', 'parallelismInput', 'sampleSizeInput'];
                 ids.forEach(function(id) {
                     document.getElementById(id).classList.remove('is-invalid');
@@ -791,6 +802,7 @@
                             maxRequestSizeMb: DEFAULTS.maxRequestSize,
                             queryParallelism: DEFAULTS.parallelism,
                             querySampleSize: DEFAULTS.samples,
+                            actionHistoryMax: DEFAULTS.actionHistoryMax,
                             timeZoneOptions: detectedTz ? [detectedTz] : [],
                             systemTimeZoneId: detectedTz,
                             timeZoneId: detectedTz
@@ -806,6 +818,7 @@
                     retentionDaysInput: { min: 0, max: 365 },
                     historyMaxInput: { min: 0, max: 500 },
                     filterHistoryMaxInput: { min: 0, max: 500 },
+                    actionHistoryMaxInput: { min: 1, max: 10000 },
                     maxFileSizeInput: { min: 1, max: 2048 },
                     maxRequestSizeInput: { min: 1, max: 2048 },
                     scanMaxPrefixesInput: { min: 10, max: 5000 },
@@ -863,6 +876,7 @@
                         duckdbQuackEnabled: duckdbQuackChecked(),
                         queryParallelism: values.parallelismInput,
                         querySampleSize: values.sampleSizeInput,
+                        actionHistoryMax: values.actionHistoryMaxInput,
                         labelTemplates: collected.vars
                     })
                 }).then(function(r) {
@@ -893,6 +907,7 @@
                         maxObjects: 'maxObjectsSettingInput',
                         historyMax: 'historyMaxInput',
                         filterHistoryMax: 'filterHistoryMaxInput',
+                        actionHistoryMax: 'actionHistoryMaxInput',
                         maxFileSize: 'maxFileSizeInput',
                         maxRequestSize: 'maxRequestSizeInput',
                         scanMaxPrefixes: 'scanMaxPrefixesInput',
@@ -924,6 +939,7 @@
                         duckdbQuackEnabled: false,
                         queryParallelism: DEFAULTS.parallelism,
                         querySampleSize: DEFAULTS.samples,
+                        actionHistoryMax: DEFAULTS.actionHistoryMax,
                         labelTemplates: []
                     })
                 });
