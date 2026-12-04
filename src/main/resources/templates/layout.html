@@ -2642,13 +2642,12 @@
                         <label class="form-label small fw-semibold" for="uploadFileInput" th:text="#{label.files}">Files</label>
                         <input type="file" id="uploadFileInput" class="form-control form-control-sm" multiple
                                onchange="onUploadFileSelected()"/>
-                    </div>
-                    <div id="uploadFileInfo" class="text-muted small mb-2" style="display:none;"></div>
-                    <div id="uploadProgress" class="small mb-2" style="display:none;">
-                        <div id="uploadProgressList" class="mb-1"></div>
-                        <div class="progress" style="height:7px;">
-                            <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated"
-                                 style="width:0%"></div>
+                        <div id="uploadProgress" class="align-items-center gap-2 mt-2" style="display:none;">
+                            <div class="progress flex-grow-1" style="height:10px;">
+                                <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated"
+                                     role="progressbar" style="width:0%"></div>
+                            </div>
+                            <span id="uploadProgressPct" class="small font-monospace text-end" style="min-width:3.5em;">0%</span>
                         </div>
                     </div>
                     <div id="uploadError" class="alert alert-danger py-1 px-2 mb-0" style="display:none; font-size:0.82rem;"></div>
@@ -2674,10 +2673,11 @@
         function openUploadModal() {
             document.getElementById('uploadError').style.display = 'none';
             document.getElementById('uploadSuccess').style.display = 'none';
-            document.getElementById('uploadFileInfo').style.display = 'none';
             document.getElementById('uploadProgress').style.display = 'none';
-            document.getElementById('uploadProgressList').innerHTML = '';
-            document.getElementById('uploadProgressBar').style.width = '0%';
+            const progBar = document.getElementById('uploadProgressBar');
+            progBar.style.width = '0%';
+            progBar.classList.add('progress-bar-animated');
+            document.getElementById('uploadProgressPct').textContent = '0%';
             document.getElementById('uploadFileInput').value = '';
             document.getElementById('uploadConfirmBtn').disabled = true;
             setUploadButtonText();
@@ -2761,19 +2761,7 @@
         function onUploadFileSelected() {
             const files = document.getElementById('uploadFileInput').files;
             const btn = document.getElementById('uploadConfirmBtn');
-            const info = document.getElementById('uploadFileInfo');
-            if (files.length) {
-                info.innerHTML = Array.from(files).map(f => {
-                    const size = f.size >= 1024 * 1024 ? (f.size / (1024 * 1024)).toFixed(2) + ' MB'
-                        : (f.size / 1024).toFixed(2) + ' KB';
-                    return '<div>' + escHtml(f.name) + ' (' + size + ')</div>';
-                }).join('');
-                info.style.display = '';
-                btn.disabled = false;
-            } else {
-                info.style.display = 'none';
-                btn.disabled = true;
-            }
+            btn.disabled = files.length === 0;
             setUploadButtonText();
         }
 
@@ -2798,8 +2786,8 @@
             const okEl = document.getElementById('uploadSuccess');
             const btn = document.getElementById('uploadConfirmBtn');
             const prog = document.getElementById('uploadProgress');
-            const progList = document.getElementById('uploadProgressList');
             const progBar = document.getElementById('uploadProgressBar');
+            const progPct = document.getElementById('uploadProgressPct');
             errEl.style.display = 'none';
             okEl.style.display = 'none';
             if (!server || !bucket || files.length === 0) {
@@ -2808,10 +2796,12 @@
                 return;
             }
             btn.disabled = true;
-            prog.style.display = 'block';
+            prog.style.display = 'flex';
             progBar.style.width = '0%';
+            progBar.classList.add('progress-bar-animated');
+            progPct.textContent = '0%';
             let done = 0, okCount = 0, failCount = 0;
-            const results = [];
+            let lastOkMsg = '', firstError = '';
             for (const file of files) {
                 const key = prefix === '' ? file.name
                     : (prefix.endsWith('/') ? prefix + file.name : prefix + '/' + file.name);
@@ -2820,41 +2810,34 @@
                 fd.append('serverName', server);
                 fd.append('bucket', bucket);
                 fd.append('prefix', prefix);
-                let status = 'ok';
-                let msg = key;
                 try {
                     const res = await fetch('/api/upload', { method: 'POST', body: fd });
                     const data = await res.json();
                     if (data.success) {
                         okCount++;
-                        msg = key + ' (' + (typeof formatSizeReadable === 'function' ? formatSizeReadable(data.size) : data.size) + ')';
+                        lastOkMsg = key + ' (' + (typeof formatSizeReadable === 'function' ? formatSizeReadable(data.size) : data.size) + ')';
                     } else {
-                        status = 'fail';
                         failCount++;
-                        msg = key + ' — ' + (data.error || 'Unknown error');
+                        if (!firstError) firstError = key + ' — ' + (data.error || 'Unknown error');
                     }
                 } catch (e) {
-                    status = 'fail';
                     failCount++;
-                    msg = key + ' — ' + e.message;
+                    if (!firstError) firstError = key + ' — ' + e.message;
                 }
-                results.push({ name: file.name, status: status, msg: msg });
                 done++;
-                progBar.style.width = ((done / files.length) * 100) + '%';
-                progList.innerHTML = results.map((r, i) => {
-                    const mark = r.status === 'ok' ? '&#10003;' : '&#10007;';
-                    const color = r.status === 'ok' ? 'text-success' : 'text-danger';
-                    return '<div class="' + color + '">' + mark + ' <span class="text-body">' + escHtml(r.msg) + '</span></div>';
-                }).join('');
+                const pct = Math.round((done / files.length) * 100);
+                progBar.style.width = pct + '%';
+                progPct.textContent = pct + '%';
             }
             progBar.classList.remove('progress-bar-animated');
             if (failCount === 0) {
-                okEl.textContent = (files.length > 1 ? 'Uploaded: {n} files.' : 'Uploaded: ' + results[0].msg).replace('{n}', okCount);
+                okEl.textContent = (files.length > 1 ? 'Uploaded: {n} files.' : 'Uploaded: ' + lastOkMsg).replace('{n}', okCount);
                 okEl.style.display = 'block';
-                setTimeout(() => bootstrap.Modal.getInstance(document.getElementById('uploadModal'))?.hide(), 1800);
             } else {
                 okEl.textContent = okCount + ' uploaded, ' + failCount + ' failed.';
                 okEl.style.display = 'block';
+                errEl.textContent = firstError;
+                errEl.style.display = 'block';
                 btn.disabled = false;
             }
         }

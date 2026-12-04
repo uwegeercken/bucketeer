@@ -76,6 +76,13 @@
                 </div>
                 <div class="modal-body">
                     <div id="cartDeleteCount" class="small mb-2"></div>
+                    <div id="cartDeleteProgress" class="align-items-center gap-2 mb-2" style="display:none;">
+                        <div class="progress flex-grow-1" style="height:10px;">
+                            <div id="cartDeleteProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-danger"
+                                 role="progressbar" style="width:0%"></div>
+                        </div>
+                        <span id="cartDeleteProgressPct" class="small font-monospace text-end" style="min-width:3.5em;">0%</span>
+                    </div>
                     <div id="cartDeleteError" class="alert alert-danger py-1 px-2 mb-2" style="display:none; font-size:0.82rem;"></div>
                     <div id="cartDeleteResult" class="alert alert-success py-1 px-2 mb-0" style="display:none; font-size:0.82rem;"></div>
                 </div>
@@ -101,7 +108,6 @@
     const labelRemove         = /*[[#{cart.remove}]]*/ 'Remove from selection';
     const labelRenderProgress = /*[[#{cart.renderProgress}]]*/ 'Rendering {0} of {1} objects...';
     const labelBatchCount      = /*[[#{cart.batch.count}]]*/ '{0} objects';
-    const labelBatchProgress   = /*[[#{cart.batch.progress}]]*/ 'Processed {0} of {1} objects...';
     const labelBatchDeleteResult = /*[[#{cart.batch.deleteResult}]]*/ 'Deleted: {0}, failed: {1}.';
     const labelBatchMixed        = /*[[#{cart.batch.mixed}]]*/ 'Selection must contain objects of a single server and bucket.';
     const labelOpError         = /*[[#{msg.opError}]]*/ 'Operation failed:';
@@ -112,6 +118,12 @@
     const labelFilterDateTo     = /*[[#{label.filterDateTo}]]*/ 'Date to';
 
     let pendingCartDelete = null;
+    let deleteCompleted   = false;
+
+    function setCartDeleteProgress(pct) {
+        document.getElementById('cartDeleteProgressBar').style.width = pct + '%';
+        document.getElementById('cartDeleteProgressPct').textContent = pct + '%';
+    }
     let selectAllChecked  = false;
     let cartLoaded        = false;
 
@@ -273,6 +285,10 @@
         const confirmBtn = document.getElementById('cartDeleteConfirmBtn');
         errEl.style.display = 'none';
         resultEl.style.display = 'none';
+        deleteCompleted = false;
+        document.getElementById('cartDeleteProgress').style.display = 'none';
+        document.getElementById('cartDeleteProgressBar').classList.add('progress-bar-animated');
+        setCartDeleteProgress(0);
         if (isMixedGroup(items)) {
             errEl.textContent = labelBatchMixed;
             errEl.style.display = 'block';
@@ -311,7 +327,12 @@
         btn.disabled = true;
         const errEl = document.getElementById('cartDeleteError');
         const resultEl = document.getElementById('cartDeleteResult');
-        const countEl = document.getElementById('cartDeleteCount');
+        const progBar = document.getElementById('cartDeleteProgressBar');
+        const stopAnim = () => progBar.classList.remove('progress-bar-animated');
+        errEl.style.display = 'none';
+        progBar.classList.add('progress-bar-animated');
+        setCartDeleteProgress(0);
+        document.getElementById('cartDeleteProgress').style.display = 'flex';
         try {
             const res = await fetch('/api/cart/delete-selected', {
                 method: 'POST',
@@ -320,12 +341,12 @@
             });
             const data = await res.json();
             if (!res.ok || !data.jobId) throw new Error(data.error || ('HTTP ' + res.status));
-            countEl.textContent = labelBatchProgress.replace('{0}', 0).replace('{1}', data.total);
             pollBatch(data.jobId,
                 (processed, total) => {
-                    countEl.textContent = labelBatchProgress.replace('{0}', processed).replace('{1}', total);
+                    setCartDeleteProgress(total > 0 ? Math.round(processed / total * 100) : 0);
                 },
                 (p) => {
+                    stopAnim();
                     if (p.error) {
                         errEl.textContent = labelOpError + ' ' + p.error;
                         errEl.style.display = 'block';
@@ -341,14 +362,17 @@
                     resultEl.textContent = labelBatchDeleteResult
                         .replace('{0}', result.deleted).replace('{1}', result.failed);
                     resultEl.style.display = 'block';
-                    setTimeout(() => location.reload(), 1500);
+                    setCartDeleteProgress(100);
+                    deleteCompleted = true;
                 },
                 (msg) => {
+                    stopAnim();
                     errEl.textContent = labelOpError + ' ' + msg;
                     errEl.style.display = 'block';
                     btn.disabled = false;
                 });
         } catch (e) {
+            stopAnim();
             errEl.textContent = labelOpError + ' ' + e.message;
             errEl.style.display = 'block';
             btn.disabled = false;
@@ -392,6 +416,7 @@
     document.getElementById('cartDeleteConfirmBtn').addEventListener('click', confirmCartDelete);
     document.getElementById('cartDeleteModal').addEventListener('hidden.bs.modal', () => {
         pendingCartDelete = null;
+        if (deleteCompleted) location.reload();
     });
 </script>
 </body>
