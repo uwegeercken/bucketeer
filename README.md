@@ -14,7 +14,7 @@ Using duckdb at it's core and providing access to the data though the user inter
 - **Settings dialog** — all configuration (Query, History, Snapshots, Timezone, Upload, Scan) is grouped into blocks and opened from the gear icon on any page
 - **Favorites &amp; history** — searchable combobox for favorites (server + bucket + prefix + key) and automatic search history
 - **Selection &amp; bulk download** — collect objects across one or multiple queries as batches and download them all as a ZIP
-- **Move &amp; delete objects** — single and batch operations (copy + delete); existing targets are skipped and reported
+- **Move &amp; delete objects** — single and batch operations (copy + delete). A move keeps only the file name and puts it under the target prefix, so objects from different subfolders land flat in the same folder. Objects whose target key already exists are skipped (never overwritten) and recorded in the Action History; when moving many objects at once, make sure the target keys are unique, otherwise objects are skipped
 - **File upload** — upload single or multiple files to any configured server and bucket, with an optional target prefix
 - **Object tags** — view S3 tags of any object via the row context menu
 - **Action history** — every move/delete/upload is recorded and can be reviewed on the **Action History** page

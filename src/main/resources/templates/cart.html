@@ -379,9 +379,14 @@
         }
     }
 
+    // Nach einer abgeschlossenen Verschiebung bleibt der Dialog offen; die Seite wird erst
+    // beim Schliessen neu geladen, damit die Auswahl den aktuellen Stand zeigt.
+    let moveCompleted = false;
+
     function openCartMoveModal() {
         const items = getSelectedCartItems();
         if (items.length === 0) return;
+        moveCompleted = false;
         MoveModal.open({
             title: /*[[#{cart.modal.move.title}]]*/ 'Move selected objects',
             items: items,
@@ -407,7 +412,7 @@
                         .replace('{2}', data.failed);
                 }
                 resultEl.style.display = 'block';
-                setTimeout(() => location.reload(), 1500);
+                moveCompleted = true;
                 return data.failed === 0;
             }
         });
@@ -417,6 +422,9 @@
     document.getElementById('cartDeleteModal').addEventListener('hidden.bs.modal', () => {
         pendingCartDelete = null;
         if (deleteCompleted) location.reload();
+    });
+    document.getElementById('moveModal').addEventListener('hidden.bs.modal', () => {
+        if (moveCompleted) location.reload();
     });
 </script>
 </body>
