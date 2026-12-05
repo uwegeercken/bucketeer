@@ -529,6 +529,58 @@ class BucketeerControllerTest {
     }
 
     /** Endless-looking stream of {@code size} bytes that records how much was read and whether it was closed. */
+
+    @Test
+    @DisplayName("uploadFile on a read-only server is refused without calling S3 or logging")
+    void uploadRefusedOnReadOnlyServer() {
+        when(storage.isReadOnly("server")).thenReturn(true);
+        MultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file", "a.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+
+        Map<String, Object> resp = controller.uploadFile(file, "server", "bucket", "");
+
+        assertThat(resp.get("success")).isEqualTo(false);
+        assertThat(resp.get("error").toString()).contains("read-only");
+        org.mockito.Mockito.verify(storage, org.mockito.Mockito.never())
+                .putObject(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        assertThat(actionHistory.entries).isEmpty();
+    }
+
+    @Test
+    @DisplayName("deleteObject on a read-only server is refused without calling the use case")
+    void deleteRefusedOnReadOnlyServer() {
+        when(useCase.isReadOnly("server")).thenReturn(true);
+
+        Map<String, Object> resp = controller.deleteObject(
+                new BucketeerController.ObjectDeleteRequest(null, "bucket", "k.txt"),
+                mock(HttpSession.class));
+
+        assertThat(resp.get("ok")).isEqualTo(false);
+        assertThat(resp.get("error").toString()).contains("read-only");
+        org.mockito.Mockito.verify(useCase, org.mockito.Mockito.never()).deleteObject(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+        assertThat(actionHistory.entries).isEmpty();
+    }
+
+    @Test
+    @DisplayName("moveObject on a read-only server is refused without calling the use case")
+    void moveRefusedOnReadOnlyServer() {
+        when(useCase.isReadOnly("server")).thenReturn(true);
+
+        Map<String, Object> resp = controller.moveObject(
+                new BucketeerController.ObjectMoveRequest(null, "bucket", "a/old.txt", "new/"),
+                mock(HttpSession.class));
+
+        assertThat(resp.get("ok")).isEqualTo(false);
+        assertThat(resp.get("error").toString()).contains("read-only");
+        org.mockito.Mockito.verify(useCase, org.mockito.Mockito.never()).moveObject(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        assertThat(actionHistory.entries).isEmpty();
+    }
+
     private static class CountingInputStream extends InputStream {
         private final long size;
         long bytesRead;

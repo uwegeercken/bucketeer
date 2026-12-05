@@ -1397,6 +1397,34 @@
 
             return { open: open };
         })();
+
+        /*
+         * Servers configured as read-only (Configuration page). Dialogs that would write
+         * (upload, move, delete, undo) check this when they open, show the message and
+         * disable their confirm button. The server enforces the same rule as a fallback.
+         */
+        window.BucketeerReadOnly = (function() {
+            const servers = /*[[${readOnlyServers}]]*/ [];
+            const text = /*[[#{msg.readOnlyServer}]]*/ 'Server "{0}" is read-only - upload, move and delete are not allowed.';
+            function is(server) { return !!server && (servers || []).indexOf(server) >= 0; }
+            function message(server) { return text.replace('{0}', server); }
+            /** Shows the message in errEl and disables btn; returns true if the server is read-only. */
+            function guard(server, errEl, btn) {
+                if (!is(server)) return false;
+                if (errEl) {
+                    errEl.textContent = message(server);
+                    errEl.style.display = 'block';
+                }
+                if (btn) btn.disabled = true;
+                return true;
+            }
+            /** The server of the current session (header dropdown). */
+            function currentServer() {
+                const sel = document.getElementById('headerServerSelect');
+                return sel ? sel.value : '';
+            }
+            return { is: is, message: message, guard: guard, currentServer: currentServer };
+        })();
     </script>
 
 </footer>
@@ -1540,6 +1568,8 @@
                 if (!sameGroup) {
                     errEl.textContent = moveModalLabels.mixed;
                     errEl.style.display = 'block';
+                } else {
+                    BucketeerReadOnly.guard(server || BucketeerReadOnly.currentServer(), errEl, btn);
                 }
                 new bootstrap.Modal(document.getElementById('moveModal')).show();
             }
@@ -2300,11 +2330,14 @@
 
             let pendingDelete = null;
 
-            function openDeleteModal(bucket, key) {
+            function openDeleteModal(bucket, key, serverName) {
                 pendingDelete = { bucket: bucket, key: key };
                 document.getElementById('deleteModalMessage').textContent = key;
                 const errEl = document.getElementById('deleteModalError');
                 errEl.style.display = 'none';
+                const btn = document.getElementById('deleteModalConfirmBtn');
+                btn.disabled = false;
+                BucketeerReadOnly.guard(serverName || BucketeerReadOnly.currentServer(), errEl, btn);
                 new bootstrap.Modal(document.getElementById('deleteModal')).show();
             }
 
@@ -2359,7 +2392,7 @@
                 });
                 document.getElementById('ctxDelete').addEventListener('click', () => {
                     const r = takeRow();
-                    if (r) openDeleteModal(r.bucket, r.key);
+                    if (r) openDeleteModal(r.bucket, r.key, r.serverName);
                 });
             });
 
@@ -2829,8 +2862,25 @@
             } catch { select.innerHTML = '<option value="">--</option>'; }
         }
 
+        // Read-only server: show the message and keep the upload button disabled.
+        function checkUploadReadOnly() {
+            const server = document.getElementById('uploadServerSelect').value;
+            const errEl = document.getElementById('uploadError');
+            const btn = document.getElementById('uploadConfirmBtn');
+            if (BucketeerReadOnly.guard(server, errEl, btn)) {
+                errEl.dataset.readOnly = '1';
+                return true;
+            }
+            if (errEl.dataset.readOnly === '1') {
+                errEl.style.display = 'none';
+                errEl.dataset.readOnly = '';
+            }
+            return false;
+        }
+
         async function loadUploadBuckets() {
             const server = document.getElementById('uploadServerSelect').value;
+            onUploadFileSelected();   // re-evaluates the button, incl. the read-only check
             const select = document.getElementById('uploadBucketSelect');
             if (!server) { select.innerHTML = '<option value="">--</option>'; updateUploadScanBtn(); return; }
             try {
@@ -2892,6 +2942,7 @@
             const btn = document.getElementById('uploadConfirmBtn');
             btn.disabled = files.length === 0;
             setUploadButtonText();
+            checkUploadReadOnly();
         }
 
         function setUploadButtonText() {
@@ -2924,6 +2975,7 @@
                 errEl.style.display = 'block';
                 return;
             }
+            if (BucketeerReadOnly.guard(server, errEl, btn)) return;
             btn.disabled = true;
             prog.style.display = 'flex';
             progBar.style.width = '0%';

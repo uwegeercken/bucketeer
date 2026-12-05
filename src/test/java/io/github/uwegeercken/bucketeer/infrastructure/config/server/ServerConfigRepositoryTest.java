@@ -136,4 +136,28 @@ class ServerConfigRepositoryTest {
     void serverNamesInOrder() {
         assertThat(repository.serverNames()).containsExactly("a", "b", "c");
     }
+
+    @Test
+    @DisplayName("the read-only flag survives a save/load round trip")
+    void readOnlyRoundTrip() {
+        repository.save(new ServerConfig("ro", "http://localhost:9000", "us-east-1", "ak", "sk",
+                true, 0, 3, true));
+
+        ServerConfig loaded = new ServerConfigRepository(encryptor, configFile).loadAll().stream()
+                .filter(s -> s.name().equals("ro")).findFirst().orElseThrow();
+        assertThat(loaded.readOnly()).isTrue();
+    }
+
+    @Test
+    @DisplayName("an entry written before the read-only option existed loads as writable")
+    void legacyEntryWithoutReadOnly() throws Exception {
+        Files.writeString(configFile, """
+                [ { "name": "old", "endpoint": "http://localhost:9000", "region": "us-east-1",
+                    "accessKey": "ak", "secretKey": "sk", "verifyCertificate": true } ]
+                """);
+
+        List<ServerConfig> servers = new ServerConfigRepository(encryptor, configFile).loadAll();
+        assertThat(servers).hasSize(1);
+        assertThat(servers.getFirst().readOnly()).isFalse();
+    }
 }

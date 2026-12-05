@@ -38,4 +38,17 @@ class S3ClientRegistryTest {
 
         assertThat(registry.serverNames()).containsExactly("c", "a", "b");
     }
+
+    @Test
+    @DisplayName("isReadOnly reflects the read-only flag of the loaded servers")
+    void isReadOnlyAfterReload() {
+        S3ClientRegistry registry = new S3ClientRegistry();
+        registry.reload(List.of(server("rw"),
+                new ServerConfig("ro", "http://localhost:9000", "us-east-1", "ak", "sk", true, 0, 3, true)));
+
+        assertThat(registry.isReadOnly("ro")).isTrue();
+        assertThat(registry.isReadOnly("rw")).isFalse();
+        assertThat(registry.isReadOnly("unknown")).isFalse();
+        assertThat(registry.isReadOnly(null)).isFalse();
+    }
 }

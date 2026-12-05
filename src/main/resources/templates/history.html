@@ -177,6 +177,8 @@
         document.getElementById('undoMoveError').style.display = 'none';
         document.getElementById('undoMoveResult').style.display = 'none';
         document.getElementById('undoMoveConfirmBtn').disabled = false;
+        BucketeerReadOnly.guard(d.server, document.getElementById('undoMoveError'),
+                document.getElementById('undoMoveConfirmBtn'));
         bootstrap.Modal.getOrCreateInstance(document.getElementById('undoMoveModal')).show();
     }
 

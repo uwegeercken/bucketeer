@@ -7,6 +7,7 @@ import io.github.uwegeercken.bucketeer.domain.model.ObjectListing;
 import io.github.uwegeercken.bucketeer.domain.model.PrefixCount;
 import io.github.uwegeercken.bucketeer.domain.model.PrefixScan;
 import io.github.uwegeercken.bucketeer.domain.model.S3Object;
+import io.github.uwegeercken.bucketeer.domain.port.out.ReadOnlyServerException;
 import io.github.uwegeercken.bucketeer.domain.port.out.S3StoragePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -183,6 +184,7 @@ public class S3Adapter implements S3StoragePort {
     @Override
     public boolean copyObject(String serverName, String sourceBucket, String sourceKey,
                               String destinationBucket, String destinationKey, boolean overwrite) {
+        requireWritable(serverName);
         if (!overwrite && headObject(serverName, destinationBucket, destinationKey).exists()) {
             return false;
         }
@@ -206,12 +208,14 @@ public class S3Adapter implements S3StoragePort {
 
     @Override
     public void deleteObject(String serverName, String bucket, String key) {
+        requireWritable(serverName);
         S3Client client = registry.clientFor(serverName);
         client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
     }
 
     @Override
     public void putObject(String serverName, String bucket, String key, byte[] data) {
+        requireWritable(serverName);
         S3Client client = registry.clientFor(serverName);
         PutObjectRequest request = PutObjectRequest.builder()
                 .bucket(bucket)
@@ -219,5 +223,17 @@ public class S3Adapter implements S3StoragePort {
                 .contentLength((long) data.length)
                 .build();
         client.putObject(request, RequestBody.fromBytes(data));
+    }
+
+    @Override
+    public boolean isReadOnly(String serverName) {
+        return registry.isReadOnly(serverName);
+    }
+
+    /** Last line of defence: no write reaches a server configured as read-only. */
+    private void requireWritable(String serverName) {
+        if (registry.isReadOnly(serverName)) {
+            throw new ReadOnlyServerException(serverName);
+        }
     }
 }

@@ -54,6 +54,18 @@
                     Uncheck for HTTPS servers without a valid certificate (e.g. StorageGRID without cert).
                 </div>
             </div>
+            <div class="mb-4">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" name="readOnly"
+                           id="readOnly" value="true"
+                           th:checked="${server.readOnly()}"/>
+                    <label class="form-check-label fw-semibold" for="readOnly"
+                           th:text="#{config.col.readOnly}">Read-only</label>
+                </div>
+                <div class="form-text" th:text="#{config.form.readOnlyHint}">
+                    Bucketeer blocks upload, move and delete for this server, regardless of the access key's permissions.
+                </div>
+            </div>
 
             <div class="row g-3 mb-4">
                 <div class="col-md-6">

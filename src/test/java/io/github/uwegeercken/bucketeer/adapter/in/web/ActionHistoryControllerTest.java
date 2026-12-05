@@ -167,4 +167,19 @@ class ActionHistoryControllerTest {
         verify(useCase, never()).moveObject(anyString(), anyString(), anyString(), anyString());
         verify(actionHistory, never()).append(any());
     }
+
+    @Test
+    @DisplayName("undoMove on a read-only server is refused without moving or logging")
+    void undoRefusedOnReadOnlyServer() {
+        when(useCase.isReadOnly("srv")).thenReturn(true);
+
+        Map<String, Object> resp = controller.undoMove(
+                new ActionHistoryController.UndoRequest("srv", "bucket", "old/a.txt", "new/a.txt"),
+                mock(HttpSession.class));
+
+        assertThat(resp.get("ok")).isEqualTo(false);
+        assertThat(resp.get("error").toString()).contains("read-only");
+        verify(useCase, never()).moveObject(anyString(), anyString(), anyString(), anyString());
+        verify(actionHistory, never()).append(any());
+    }
 }

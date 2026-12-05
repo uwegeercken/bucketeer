@@ -1,5 +1,6 @@
 package io.github.uwegeercken.bucketeer.adapter.in.web;
 
+import io.github.uwegeercken.bucketeer.domain.port.out.ReadOnlyServerException;
 import io.github.uwegeercken.bucketeer.domain.model.ActionEntry;
 import io.github.uwegeercken.bucketeer.domain.model.S3Object;
 import io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase;
@@ -248,6 +249,22 @@ public class CartController {
     }
 
     /** True if the given batches span more than one (server, bucket) group. */
+    /**
+     * Returns the first server among the batches (and the explicitly named server) that is
+     * configured as read-only, or null if all of them may be written to.
+     */
+    private String readOnlyServer(Collection<CartBatch> batches, String explicitServer) {
+        if (explicitServer != null && bucketeerUseCase.isReadOnly(explicitServer)) {
+            return explicitServer;
+        }
+        for (CartBatch b : batches) {
+            if (b != null && bucketeerUseCase.isReadOnly(b.serverName())) {
+                return b.serverName();
+            }
+        }
+        return null;
+    }
+
     static boolean isMixedGroup(Collection<CartBatch> batches) {
         Set<String> groups = new HashSet<>();
         for (CartBatch b : batches) {
@@ -307,6 +324,10 @@ public class CartController {
                 .toList();
         if (isMixedGroup(involved)) {
             return ResponseEntity.badRequest().body(Map.of("error", MIXED_GROUP_MESSAGE));
+        }
+        String readOnly = readOnlyServer(involved, null);
+        if (readOnly != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", ReadOnlyServerException.message(readOnly)));
         }
         String jobId = UUID.randomUUID().toString();
         BatchJob job = new BatchJob(0);
@@ -380,6 +401,10 @@ public class CartController {
         }
         if (mixed) {
             return ResponseEntity.badRequest().body(Map.of("error", MIXED_GROUP_MESSAGE));
+        }
+        String readOnly = readOnlyServer(involved, req.serverName());
+        if (readOnly != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", ReadOnlyServerException.message(readOnly)));
         }
         String jobId = UUID.randomUUID().toString();
         BatchJob job = new BatchJob(0);

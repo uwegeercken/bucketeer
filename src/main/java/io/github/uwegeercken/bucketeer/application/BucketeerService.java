@@ -474,6 +474,11 @@ public class BucketeerService implements BucketeerUseCase {
     }
 
     @Override
+    public boolean isReadOnly(String serverName) {
+        return s3StoragePort.isReadOnly(serverName);
+    }
+
+    @Override
     public Map<String, String> getObjectTags(String serverName, String bucket, String key) {
         return s3StoragePort.getObjectTags(serverName, bucket, key);
     }

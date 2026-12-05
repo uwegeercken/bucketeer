@@ -59,4 +59,11 @@ public interface S3StoragePort {
     void deleteObject(String serverName, String bucket, String key);
 
     void putObject(String serverName, String bucket, String key, byte[] data);
+
+    /**
+     * True if the server is configured as read-only in Bucketeer. The write methods
+     * ({@link #copyObject}, {@link #deleteObject}, {@link #putObject}) then throw
+     * {@link ReadOnlyServerException}; callers should check this up front to fail fast.
+     */
+    boolean isReadOnly(String serverName);
 }

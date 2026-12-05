@@ -132,4 +132,50 @@ class CartControllerTest {
                 live, Set.of(new CartController.EntryKey("S", "B", "x.txt")))).isFalse();
         assertThat(CartController.batchFullySucceeded(live, Set.of())).isTrue();
     }
+
+    private static CartController controllerWith(io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase useCase) {
+        return new CartController(
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.out.S3StoragePort.class),
+                useCase,
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.history.ActionHistory.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.db.DuckDbRepository.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.config.TimeZoneProvider.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.config.AppSettings.class));
+    }
+
+    private static org.springframework.mock.web.MockHttpSession sessionWith(CartBatch... batches) {
+        org.springframework.mock.web.MockHttpSession session = new org.springframework.mock.web.MockHttpSession();
+        session.setAttribute(CartController.SESSION_KEY, new java.util.ArrayList<>(List.of(batches)));
+        return session;
+    }
+
+    @Test
+    @DisplayName("deleteSelected on a read-only server is refused with 400 and no job is started")
+    void deleteSelectedRefusedOnReadOnlyServer() {
+        var useCase = org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase.class);
+        org.mockito.Mockito.when(useCase.isReadOnly("S")).thenReturn(true);
+
+        var resp = controllerWith(useCase).deleteSelected(
+                List.of(new CartController.CartActionRequest("b1")), sessionWith(batch("b1", "S", "B")));
+
+        assertThat(resp.getStatusCode().value()).isEqualTo(400);
+        assertThat(resp.getBody().get("error").toString()).contains("read-only");
+        assertThat(resp.getBody()).doesNotContainKey("jobId");
+    }
+
+    @Test
+    @DisplayName("moveSelected on a read-only server is refused with 400 and no job is started")
+    void moveSelectedRefusedOnReadOnlyServer() {
+        var useCase = org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase.class);
+        org.mockito.Mockito.when(useCase.isReadOnly("S")).thenReturn(true);
+
+        var resp = controllerWith(useCase).moveSelected(
+                new CartController.CartMoveRequest("S", "B", "target/", List.of(),
+                        List.of(new CartController.CartActionRequest("b1"))),
+                sessionWith(batch("b1", "S", "B")));
+
+        assertThat(resp.getStatusCode().value()).isEqualTo(400);
+        assertThat(resp.getBody().get("error").toString()).contains("read-only");
+        assertThat(resp.getBody()).doesNotContainKey("jobId");
+    }
 }

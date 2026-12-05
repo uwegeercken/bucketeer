@@ -52,6 +52,7 @@
                 <th th:text="#{config.col.endpoint}">Endpoint</th>
                 <th th:text="#{config.col.region}">Region</th>
                 <th th:text="#{config.col.verifyCert}">Verify Cert</th>
+                <th th:text="#{config.col.readOnly}">Read-only</th>
                 <th style="width:120px"></th>
             </tr>
             </thead>
@@ -67,6 +68,10 @@
                 <td>
                     <span th:if="${server.verifyCertificate()}" th:text="#{common.yes}">Yes</span>
                     <span th:if="${!server.verifyCertificate()}" th:text="#{common.no}">No</span>
+                </td>
+                <td>
+                    <span th:if="${server.readOnly()}"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i><span th:text="#{common.yes}">Yes</span></span>
+                    <span th:if="${!server.readOnly()}" th:text="#{common.no}">No</span>
                 </td>
                 <td>
                     <div class="d-flex gap-1">

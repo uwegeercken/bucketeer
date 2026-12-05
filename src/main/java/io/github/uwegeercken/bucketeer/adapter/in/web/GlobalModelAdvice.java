@@ -41,6 +41,19 @@ public class GlobalModelAdvice {
         }
     }
 
+    /** Servers configured as read-only - the dialogs refuse upload/move/delete for them up front. */
+    @ModelAttribute("readOnlyServers")
+    public List<String> readOnlyServers() {
+        try {
+            return bucketeerUseCase.serverNames().stream()
+                    .filter(bucketeerUseCase::isReadOnly)
+                    .toList();
+        } catch (Exception e) {
+            log.error("Failed to load read-only servers: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
     @ModelAttribute("selectedServer")
     public String selectedServer(HttpServletRequest request) {
         // /api/v1/** is the stateless terminal API: touching the session-scoped

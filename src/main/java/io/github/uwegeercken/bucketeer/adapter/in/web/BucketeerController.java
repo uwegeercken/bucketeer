@@ -3,6 +3,7 @@ package io.github.uwegeercken.bucketeer.adapter.in.web;
 import io.github.uwegeercken.bucketeer.domain.model.ActionEntry;
 import io.github.uwegeercken.bucketeer.domain.model.S3Object;
 import io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase;
+import io.github.uwegeercken.bucketeer.domain.port.out.ReadOnlyServerException;
 import io.github.uwegeercken.bucketeer.domain.port.out.S3StoragePort;
 import io.github.uwegeercken.bucketeer.domain.template.LabelTemplate;
 import io.github.uwegeercken.bucketeer.infrastructure.db.DuckDbRepository;
@@ -380,6 +381,9 @@ public class BucketeerController {
         String filename = StringUtils.hasText(file.getOriginalFilename()) ? file.getOriginalFilename() : "upload";
         String key = prefix.isEmpty() ? filename : (prefix.endsWith("/") ? prefix + filename : prefix + "/" + filename);
         String server = resolveServer(serverName);
+        if (s3StoragePort.isReadOnly(server)) {
+            return Map.of("success", false, "error", ReadOnlyServerException.message(server));
+        }
         long maxFileBytes = appSettings.getMaxFileSizeMb() * 1024L * 1024L;
         if (file.getSize() > maxFileBytes) {
             String msg = "File '" + filename + "' (" + file.getSize() + " bytes) exceeds the configured max file size of "
@@ -550,6 +554,9 @@ public class BucketeerController {
             return Map.of("ok", false, "error", "Bucket and key are required");
         }
         String server = resolveServer(req.serverName());
+        if (bucketeerUseCase.isReadOnly(server)) {
+            return Map.of("ok", false, "error", ReadOnlyServerException.message(server));
+        }
         try {
             bucketeerUseCase.deleteObject(server, req.bucket(), req.key());
         } catch (Exception e) {
@@ -577,6 +584,9 @@ public class BucketeerController {
             return Map.of("ok", false, "error", "Bucket, source key and target prefix are required");
         }
         String server = resolveServer(req.serverName());
+        if (bucketeerUseCase.isReadOnly(server)) {
+            return Map.of("ok", false, "error", ReadOnlyServerException.message(server));
+        }
         String targetKey = CartController.targetKey(req.sourceKey(), req.toPrefix());
         if (targetKey.equals(req.sourceKey())) {
             actionHistory.append(new ActionEntry(Instant.now(), ActionEntry.Action.MOVE, ActionEntry.Origin.RESULTS,

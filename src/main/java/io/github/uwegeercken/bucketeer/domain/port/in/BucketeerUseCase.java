@@ -90,5 +90,8 @@ public interface BucketeerUseCase {
 
     void deleteObject(String serverName, String bucket, String key);
 
+    /** True if the server is configured as read-only: upload, move and delete are refused. */
+    boolean isReadOnly(String serverName);
+
     Map<String, String> getObjectTags(String serverName, String bucket, String key);
 }

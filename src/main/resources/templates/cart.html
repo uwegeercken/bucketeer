@@ -304,6 +304,7 @@
             confirmBtn.disabled = true;
         } else {
             confirmBtn.disabled = false;
+            BucketeerReadOnly.guard(items[0].serverName, errEl, confirmBtn);
         }
         new bootstrap.Modal(document.getElementById('cartDeleteModal')).show();
     }

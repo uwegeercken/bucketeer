@@ -23,8 +23,10 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.stream.Collectors;
 
 @Component
 public class S3ClientRegistry {
@@ -39,6 +41,8 @@ public class S3ClientRegistry {
     static final int MAX_CONNECTIONS = 64;
 
     private volatile Map<String, S3Client> clients = new LinkedHashMap<>();
+    /** Names of servers configured as read-only (see {@link ServerConfig#readOnly()}). */
+    private volatile Set<String> readOnlyServers = Set.of();
     private final ReadWriteLock lock = new ReentrantReadWriteLock();
 
     public void reload(List<ServerConfig> servers) {
@@ -56,6 +60,10 @@ public class S3ClientRegistry {
                         server.name(), server.verifyCertificate());
             }
             clients = newClients;
+            readOnlyServers = servers.stream()
+                    .filter(ServerConfig::readOnly)
+                    .map(ServerConfig::name)
+                    .collect(Collectors.toUnmodifiableSet());
         } finally {
             lock.writeLock().unlock();
         }
@@ -85,6 +93,11 @@ public class S3ClientRegistry {
         lock.readLock().lock();
         try { return List.copyOf(clients.keySet()); }
         finally { lock.readLock().unlock(); }
+    }
+
+    /** True if the server is configured as read-only in Bucketeer (writes are refused). */
+    public boolean isReadOnly(String serverName) {
+        return serverName != null && readOnlyServers.contains(serverName);
     }
 
     public S3Client clientFor(String serverName) {

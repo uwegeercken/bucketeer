@@ -3,6 +3,7 @@ package io.github.uwegeercken.bucketeer.adapter.in.web;
 import tools.jackson.databind.ObjectMapper;
 import io.github.uwegeercken.bucketeer.domain.model.ActionEntry;
 import io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase;
+import io.github.uwegeercken.bucketeer.domain.port.out.ReadOnlyServerException;
 import io.github.uwegeercken.bucketeer.infrastructure.config.TimeZoneProvider;
 import io.github.uwegeercken.bucketeer.infrastructure.db.DuckDbRepository;
 import io.github.uwegeercken.bucketeer.infrastructure.history.ActionHistory;
@@ -87,6 +88,9 @@ public class ActionHistoryController {
         }
         if (!bucketeerUseCase.serverNames().contains(req.server())) {
             return Map.of("ok", false, "error", "Unknown server: " + req.server());
+        }
+        if (bucketeerUseCase.isReadOnly(req.server())) {
+            return Map.of("ok", false, "error", ReadOnlyServerException.message(req.server()));
         }
         // Rueckweg: aktueller Ort (targetKey) -> urspruenglicher Ort (sourceKey)
         String from = req.targetKey();

@@ -74,7 +74,8 @@ public class ServerConfigRepository {
                             encryptor.decrypt(e.secretKey()),
                             e.verifyCertificate(),
                             e.timeoutSeconds() != null ? e.timeoutSeconds() : 0,
-                            e.retries() != null ? e.retries() : 3))
+                            e.retries() != null ? e.retries() : 3,
+                            Boolean.TRUE.equals(e.readOnly())))
                     .toList();
             cache      = servers;
             cacheStamp = stamp;
@@ -99,7 +100,8 @@ public class ServerConfigRepository {
                         encryptor.encrypt(s.secretKey()),
                         s.verifyCertificate(),
                         s.timeoutSeconds(),
-                        s.retries()))
+                        s.retries(),
+                        s.readOnly()))
                 .toList();
         writeEntries(entries);
         cache      = List.copyOf(servers);
@@ -220,6 +222,7 @@ public class ServerConfigRepository {
             String secretKey,
             boolean verifyCertificate,
             Integer timeoutSeconds,
-            Integer retries
+            Integer retries,
+            Boolean readOnly    // null in files written before the option existed -> false
     ) {}
 }

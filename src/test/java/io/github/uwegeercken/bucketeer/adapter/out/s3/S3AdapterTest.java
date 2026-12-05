@@ -1,5 +1,6 @@
 package io.github.uwegeercken.bucketeer.adapter.out.s3;
 
+import io.github.uwegeercken.bucketeer.domain.port.out.ReadOnlyServerException;
 import io.github.uwegeercken.bucketeer.domain.model.HeadObjectResult;
 import io.github.uwegeercken.bucketeer.domain.model.LevelListing;
 import io.github.uwegeercken.bucketeer.domain.model.ObjectListing;
@@ -41,6 +42,11 @@ class S3AdapterTest {
             @Override
             public S3Client clientFor(String serverName) {
                 return proxyClient();
+            }
+
+            @Override
+            public boolean isReadOnly(String serverName) {
+                return "ro".equals(serverName);
             }
         };
         adapter = new S3Adapter(registry);
@@ -425,5 +431,22 @@ class S3AdapterTest {
 
         assertThat(count.count()).isEqualTo(0);
         assertThat(count.capped()).isFalse();
+    }
+
+    @Test
+    @DisplayName("put, delete and copy on a read-only server throw without calling S3")
+    void writesRefusedOnReadOnlyServer() {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        handler = (proxy, method, args) -> { calls.incrementAndGet(); return null; };
+
+        assertThatThrownBy(() -> adapter.putObject("ro", "b", "k", new byte[0]))
+                .isInstanceOf(ReadOnlyServerException.class).hasMessageContaining("'ro'");
+        assertThatThrownBy(() -> adapter.deleteObject("ro", "b", "k"))
+                .isInstanceOf(ReadOnlyServerException.class);
+        assertThatThrownBy(() -> adapter.copyObject("ro", "b", "k", "b", "k2", false))
+                .isInstanceOf(ReadOnlyServerException.class);
+        assertThat(calls.get()).isZero();
+        assertThat(adapter.isReadOnly("ro")).isTrue();
+        assertThat(adapter.isReadOnly("rw")).isFalse();
     }
 }
