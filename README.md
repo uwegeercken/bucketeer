@@ -18,7 +18,7 @@ Using duckdb at it's core and providing access to the data though the user inter
 - **File upload** — upload single or multiple files to any configured server and bucket, with an optional target prefix
 - **Object tags** — view S3 tags of any object via the row context menu
 - **Read-only servers** — mark a server as read-only in its configuration and Bucketeer refuses upload, move and delete on it, regardless of the access key's permissions
-- **Action history** — every move/delete/upload is recorded and can be reviewed on the **Action History** page
+- **Action history** — every move/delete/upload is recorded and can be reviewed on the **Action History** page, with a free-text filter across all columns
 - **Snapshots** — save query results as Parquet, compare snapshots over time, export the diff, and load a saved snapshot back into the results table (filterable, no S3 scan)
 - **Key Check** — upload a CSV with keys and verify which ones exist on the server
 - **Text Tools** — Base64 / URL encode &amp; decode, timestamp ↔ date conversion, JSON pretty / minify, SHA-256
@@ -31,7 +31,7 @@ Using duckdb at it's core and providing access to the data though the user inter
 
 ```bash
 mvn package
-java -jar target/bucketeer-1.1.0.jar
+java -jar target/bucketeer-1.2.0.jar
 ```
 
 Open [http://localhost:8444](http://localhost:8444).

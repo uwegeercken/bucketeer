@@ -35,6 +35,17 @@
                 <div class="panel">
                     <div class="panel-title" th:text="#{help.releases.title}">Release History</div>
 
+                    <h6>1.2.0 <small class="text-muted">2026-12-05</small></h6>
+                    <ul>
+                        <li><strong>Read-only servers</strong>: a new option in the S3 server configuration marks a server as read-only &mdash; Bucketeer then refuses upload, move and delete (single and batch, including undo in the action history) on that server, regardless of the access key's permissions. The dialogs show a message and keep their confirm button disabled; the server checks again before anything is sent to S3. Protects against accidentally using a key with write access</li>
+                        <li><strong>Progress for long actions</strong>: upload, deleting and moving the objects of the selection show a progress bar from 0 to 100% instead of a line per object; the dialogs stay open when the action is finished, so the result can be read</li>
+                        <li><strong>Action history</strong>: a free-text filter above the list searches all columns (plain text, no regular expressions); the maximum number of entries is configurable in the settings dialog (default 1000, max 10000) and the log file is trimmed to the newest entries; uploads now show the object key in the <em>Target</em> column</li>
+                        <li><strong>Unified confirmation dialogs</strong>: all confirmation dialogs share the same layout (question, details, hint for irreversible actions); the browser's own confirm popups were replaced</li>
+                        <li><strong>Upload</strong>: the target prefix field no longer has a default value</li>
+                    </ul>
+
+                    <hr/>
+
                     <h6>1.1.0 <small class="text-muted">2026-11-20</small></h6>
                     <ul>
                         <li><strong>Faster ZIP downloads</strong>: the selection download and <code>/api/v1/download/prefix</code> fetch the objects in parallel while the ZIP is still written in the original order &mdash; the worker count is derived from <code>bucketeer.query.parallelism</code> (8 to 32), memory stays bounded (at most 1 MB buffered per object, larger objects are streamed through), a download aborted in the browser stops immediately, and a log line reports objects, duration and throughput. In a test with 8000 small objects and 50 ms latency the download took 56 s instead of 471 s</li>

@@ -32,8 +32,23 @@
 
         <div th:if="${historyRows.isEmpty()}" class="text-muted small fst-italic" th:text="#{history.empty}">No actions recorded yet.</div>
 
+        <div th:unless="${historyRows.isEmpty()}" class="d-flex align-items-center gap-2 mb-2" id="historyFilterRow">
+            <div class="position-relative flex-grow-1">
+                <i class="bi bi-filter text-muted position-absolute start-0 top-50 translate-middle-y ms-2"></i>
+                <input type="text" id="historyFilterInput" class="form-control form-control-sm ps-5"
+                       autocomplete="off" th:placeholder="#{history.filter}"/>
+            </div>
+            <button type="button" id="historyFilterClearBtn"
+                    class="btn btn-sm btn-outline-secondary btn-icon flex-shrink-0"
+                    th:title="#{history.clearFilter}" th:aria-label="#{history.clearFilter}"
+                    style="display:none;">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <span class="text-muted small text-nowrap" id="historyFilterCount"></span>
+        </div>
+
         <div th:unless="${historyRows.isEmpty()}" class="table-responsive">
-            <table class="table table-sm table-hover table-bordered mb-0">
+            <table class="table table-sm table-hover table-bordered mb-0" id="historyTable">
                 <thead class="table-secondary">
                 <tr>
                     <th th:text="#{history.time}">Time</th>
@@ -73,6 +88,8 @@
                 </tr>
                 </tbody>
             </table>
+            <div id="historyFilterNone" class="text-muted small fst-italic mt-2" style="display:none;"
+                 th:text="#{history.filter.none}">No entries match the filter.</div>
         </div>
     </div>
 
@@ -112,8 +129,48 @@
         undoSkipped: /*[[#{history.undo.skipped}]]*/ 'An object already exists at the original location - nothing was moved.',
         opError:     /*[[#{msg.opError}]]*/ 'Operation failed:',
         clearTitle:  /*[[#{history.clear}]]*/ 'Clear history',
-        clearConfirm: /*[[#{history.confirm.clear}]]*/ 'Delete all action history entries?'
+        clearConfirm: /*[[#{history.confirm.clear}]]*/ 'Delete all action history entries?',
+        filterCount: /*[[#{history.filter.count}]]*/ '{0} of {1}'
     };
+
+    // --- Freitext-Filter: einfache Teilstring-Suche ueber alle Spalten (ohne Aktionen), keine Regex ---
+    (function() {
+        const input = document.getElementById('historyFilterInput');
+        if (!input) return;
+        const clearBtn = document.getElementById('historyFilterClearBtn');
+        const countEl = document.getElementById('historyFilterCount');
+        const noneEl = document.getElementById('historyFilterNone');
+        // Zeilentext einmalig in Kleinbuchstaben vorberechnen - bleibt auch bei vielen Zeilen fluessig
+        const rows = Array.from(document.querySelectorAll('#historyTable tbody tr')).map(tr => ({
+            tr,
+            text: Array.from(tr.cells).slice(0, -1).map(td => td.textContent.trim()).join(' ').toLowerCase()
+        }));
+
+        function apply() {
+            const term = input.value.trim().toLowerCase();
+            let visible = 0;
+            rows.forEach(r => {
+                const match = !term || r.text.includes(term);
+                r.tr.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            clearBtn.style.display = term ? 'inline-block' : 'none';
+            countEl.textContent = historyLabels.filterCount
+                .replace('{0}', visible).replace('{1}', rows.length);
+            noneEl.style.display = term && visible === 0 ? '' : 'none';
+        }
+
+        function clear() {
+            input.value = '';
+            apply();
+            input.focus();
+        }
+
+        input.addEventListener('input', apply);
+        input.addEventListener('keydown', e => { if (e.key === 'Escape') clear(); });
+        clearBtn.addEventListener('click', clear);
+        apply();
+    })();
 
     // --- Anzeigen: Query fuer genau diesen Schluessel auf der Hauptseite ---
     function splitKey(key) {
