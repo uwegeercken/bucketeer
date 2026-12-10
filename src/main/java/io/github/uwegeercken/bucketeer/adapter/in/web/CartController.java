@@ -746,7 +746,9 @@ public class CartController {
 
         String timestamp = java.time.LocalDateTime.now()
                 .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        String filename = "bucketeer-cart-" + timestamp + ".zip";
+        // Root folder inside the ZIP, named like the file, so unpacking yields one recognisable folder
+        String rootFolder = "bucketeer-cart-" + timestamp;
+        String filename = rootFolder + ".zip";
 
         response.setContentType("application/zip");
         response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
@@ -759,7 +761,7 @@ public class CartController {
                 Consumer<String> submit = key -> {
                     String entryName = zipEntryName(batch.bucket(), key);
                     if (entryName != null && seen.add(entryName)) {
-                        zipWriter.submit(batch.serverName(), batch.bucket(), key, entryName);
+                        zipWriter.submit(batch.serverName(), batch.bucket(), key, rootFolder + "/" + entryName);
                     }
                 };
                 if (!batch.isLiveQuery()) {

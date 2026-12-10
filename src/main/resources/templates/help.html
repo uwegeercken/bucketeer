@@ -42,7 +42,7 @@
                         <li><strong>Action history</strong>: a free-text filter above the list searches all columns (plain text, no regular expressions); the maximum number of entries is configurable in the settings dialog (default 1000, max 10000) and the log file is trimmed to the newest entries; uploads now show the object key in the <em>Target</em> column</li>
                         <li><strong>Unified confirmation dialogs</strong>: all confirmation dialogs share the same layout (question, details, hint for irreversible actions); the browser's own confirm popups were replaced</li>
                         <li><strong>Upload</strong>: the target prefix field no longer has a default value</li>
-                        <li><strong>Selection ZIP keeps the folder structure</strong>: the ZIP now contains the objects as <code>&lt;bucket&gt;/&lt;full key&gt;</code> instead of bare file names, so bucket and prefix are preserved and files with the same name no longer get a <code>-2</code> suffix; an object contained in several batches is written only once</li>
+                        <li><strong>Selection ZIP keeps the folder structure</strong>: the ZIP now contains the objects as <code>&lt;zip name&gt;/&lt;bucket&gt;/&lt;full key&gt;</code> instead of bare file names, so unpacking creates a single folder named like the ZIP file, so bucket and prefix are preserved and files with the same name no longer get a <code>-2</code> suffix; an object contained in several batches is written only once</li>
                     </ul>
 
                     <hr/>

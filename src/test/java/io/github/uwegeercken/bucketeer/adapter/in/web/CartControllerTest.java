@@ -150,7 +150,7 @@ class CartControllerTest {
     }
 
     @Test
-    @DisplayName("downloadAll mirrors the bucket inside the ZIP and writes a key shared by two batches only once")
+    @DisplayName("downloadAll mirrors the bucket under a root folder named like the ZIP file and writes a key shared by two batches only once")
     void downloadAllMirrorsBucketAndDeduplicates() throws Exception {
         var s3 = org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.out.S3StoragePort.class);
         org.mockito.Mockito.when(s3.downloadObject(
@@ -172,8 +172,11 @@ class CartControllerTest {
                         batchWithKeys("b2", "S", "my-bucket", "events/shard-01/e1.json", "events/marker/")),
                 null, response);
 
-        assertThat(response.getHeader("Content-Disposition"))
-                .matches("attachment; filename=\"bucketeer-cart-\\d{8}_\\d{6}\\.zip\"");
+        var disposition = java.util.regex.Pattern
+                .compile("attachment; filename=\"(bucketeer-cart-\\d{8}_\\d{6})\\.zip\"")
+                .matcher(response.getHeader("Content-Disposition"));
+        assertThat(disposition.matches()).isTrue();
+        String root = disposition.group(1);
         List<String> entries = new java.util.ArrayList<>();
         try (var zis = new java.util.zip.ZipInputStream(
                 new java.io.ByteArrayInputStream(response.getContentAsByteArray()))) {
@@ -182,8 +185,8 @@ class CartControllerTest {
             }
         }
         assertThat(entries).containsExactly(
-                "my-bucket/events/shard-01/e1.json",
-                "my-bucket/events/shard-02/e1.json");
+                root + "/my-bucket/events/shard-01/e1.json",
+                root + "/my-bucket/events/shard-02/e1.json");
     }
 
     @Test
