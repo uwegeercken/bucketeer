@@ -754,15 +754,18 @@ public class CartController {
         try (ZipOutputStream zos = new ZipOutputStream(response.getOutputStream());
              ParallelZipWriter zipWriter = new ParallelZipWriter(s3StoragePort, zos,
                      ParallelZipWriter.workerCount(appSettings.getQueryParallelism()))) {
-            Map<String, Integer> nameCount = new HashMap<>();
+            Set<String> seen = new HashSet<>();
             for (CartBatch batch : batches) {
-                if (!batch.isLiveQuery()) {
-                    for (String key : batch.keys()) {
-                        zipWriter.submit(batch.serverName(), batch.bucket(), key, zipEntryName(nameCount, key));
+                Consumer<String> submit = key -> {
+                    String entryName = zipEntryName(batch.bucket(), key);
+                    if (entryName != null && seen.add(entryName)) {
+                        zipWriter.submit(batch.serverName(), batch.bucket(), key, entryName);
                     }
+                };
+                if (!batch.isLiveQuery()) {
+                    batch.keys().forEach(submit);
                 } else {
-                    resolveQuery(batch, obj -> zipWriter.submit(batch.serverName(), batch.bucket(), obj.key(),
-                            zipEntryName(nameCount, obj.key())));
+                    resolveQuery(batch, obj -> submit.accept(obj.key()));
                 }
             }
             zipWriter.finish();
@@ -772,25 +775,26 @@ public class CartController {
     }
 
     /**
-     * ZIP entry name for a key: the file name without its folder; repeated names get a
-     * {@code -N} suffix before the extension.
+     * ZIP entry name for a key: {@code <bucket>/<key>}, so the archive mirrors the bucket.
+     * Backslashes become slashes; empty, {@code .} and {@code ..} segments are dropped so no
+     * entry can escape the bucket folder. Returns {@code null} for keys that are not files
+     * (empty keys and folder markers ending in {@code /}).
      */
-    static String zipEntryName(Map<String, Integer> nameCount, String key) {
-        String entryName = key;
-        int slash = key.lastIndexOf('/');
-        if (slash >= 0) {
-            entryName = key.substring(slash + 1);
+    static String zipEntryName(String bucket, String key) {
+        if (key == null || key.isEmpty() || key.endsWith("/")) {
+            return null;
         }
-        nameCount.merge(entryName, 1, Integer::sum);
-        if (nameCount.get(entryName) > 1) {
-            int dot = entryName.lastIndexOf('.');
-            if (dot > 0) {
-                entryName = entryName.substring(0, dot) + "-" + nameCount.get(entryName) + entryName.substring(dot);
-            } else {
-                entryName = entryName + "-" + nameCount.get(entryName);
+        StringJoiner path = new StringJoiner("/");
+        for (String segment : key.replace('\\', '/').split("/")) {
+            if (!segment.isEmpty() && !segment.equals(".") && !segment.equals("..")) {
+                path.add(segment);
             }
         }
-        return entryName;
+        if (path.length() == 0) {
+            return null;
+        }
+        String bucketFolder = (bucket == null || bucket.isBlank()) ? "bucket" : bucket.replace('/', '_');
+        return bucketFolder + "/" + path;
     }
 
     public record CartItemRequest(

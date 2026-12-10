@@ -150,6 +150,43 @@ class CartControllerTest {
     }
 
     @Test
+    @DisplayName("downloadAll mirrors the bucket inside the ZIP and writes a key shared by two batches only once")
+    void downloadAllMirrorsBucketAndDeduplicates() throws Exception {
+        var s3 = org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.out.S3StoragePort.class);
+        org.mockito.Mockito.when(s3.downloadObject(
+                        org.mockito.ArgumentMatchers.eq("S"), org.mockito.ArgumentMatchers.eq("my-bucket"),
+                        org.mockito.ArgumentMatchers.anyString()))
+                .thenAnswer(inv -> new java.io.ByteArrayInputStream(
+                        inv.getArgument(2, String.class).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var controller = new CartController(
+                s3,
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.history.ActionHistory.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.db.DuckDbRepository.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.config.TimeZoneProvider.class),
+                org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.infrastructure.config.AppSettings.class));
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+
+        controller.downloadAll(sessionWith(
+                        batchWithKeys("b1", "S", "my-bucket", "events/shard-01/e1.json", "events/shard-02/e1.json"),
+                        batchWithKeys("b2", "S", "my-bucket", "events/shard-01/e1.json", "events/marker/")),
+                null, response);
+
+        assertThat(response.getHeader("Content-Disposition"))
+                .matches("attachment; filename=\"bucketeer-cart-\\d{8}_\\d{6}\\.zip\"");
+        List<String> entries = new java.util.ArrayList<>();
+        try (var zis = new java.util.zip.ZipInputStream(
+                new java.io.ByteArrayInputStream(response.getContentAsByteArray()))) {
+            for (var e = zis.getNextEntry(); e != null; e = zis.getNextEntry()) {
+                entries.add(e.getName());
+            }
+        }
+        assertThat(entries).containsExactly(
+                "my-bucket/events/shard-01/e1.json",
+                "my-bucket/events/shard-02/e1.json");
+    }
+
+    @Test
     @DisplayName("deleteSelected on a read-only server is refused with 400 and no job is started")
     void deleteSelectedRefusedOnReadOnlyServer() {
         var useCase = org.mockito.Mockito.mock(io.github.uwegeercken.bucketeer.domain.port.in.BucketeerUseCase.class);

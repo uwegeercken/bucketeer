@@ -14,7 +14,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -191,12 +190,26 @@ class ParallelZipWriterTest {
     }
 
     @Test
-    @DisplayName("zipEntryName strips the folder and numbers repeated file names")
-    void zipEntryName() {
-        Map<String, Integer> names = new HashMap<>();
-        assertThat(CartController.zipEntryName(names, "a/b/file.txt")).isEqualTo("file.txt");
-        assertThat(CartController.zipEntryName(names, "c/file.txt")).isEqualTo("file-2.txt");
-        assertThat(CartController.zipEntryName(names, "x/README")).isEqualTo("README");
-        assertThat(CartController.zipEntryName(names, "y/README")).isEqualTo("README-2");
+    @DisplayName("zipEntryName puts the full key under a bucket folder")
+    void zipEntryNameKeepsBucketAndPrefix() {
+        assertThat(CartController.zipEntryName("my-bucket", "a/b/file.txt")).isEqualTo("my-bucket/a/b/file.txt");
+        assertThat(CartController.zipEntryName("my-bucket", "README")).isEqualTo("my-bucket/README");
+    }
+
+    @Test
+    @DisplayName("zipEntryName drops empty, dot and dot-dot segments so entries stay inside the bucket folder")
+    void zipEntryNameSanitizesSegments() {
+        assertThat(CartController.zipEntryName("b", "../../etc/passwd")).isEqualTo("b/etc/passwd");
+        assertThat(CartController.zipEntryName("b", "/abs/file")).isEqualTo("b/abs/file");
+        assertThat(CartController.zipEntryName("b", "a//./c")).isEqualTo("b/a/c");
+        assertThat(CartController.zipEntryName("b", "a\\b.txt")).isEqualTo("b/a/b.txt");
+    }
+
+    @Test
+    @DisplayName("zipEntryName returns null for folder markers and keys without a file name")
+    void zipEntryNameSkipsNonFiles() {
+        assertThat(CartController.zipEntryName("b", "folder/")).isNull();
+        assertThat(CartController.zipEntryName("b", "")).isNull();
+        assertThat(CartController.zipEntryName("b", "..")).isNull();
     }
 }
