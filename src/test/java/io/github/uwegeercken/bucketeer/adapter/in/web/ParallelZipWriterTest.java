@@ -190,26 +190,26 @@ class ParallelZipWriterTest {
     }
 
     @Test
-    @DisplayName("zipEntryName puts the full key under a bucket folder")
-    void zipEntryNameKeepsBucketAndPrefix() {
-        assertThat(CartController.zipEntryName("my-bucket", "a/b/file.txt")).isEqualTo("my-bucket/a/b/file.txt");
-        assertThat(CartController.zipEntryName("my-bucket", "README")).isEqualTo("my-bucket/README");
+    @DisplayName("entryName puts the full key under a bucket folder")
+    void entryNameKeepsBucketAndPrefix() {
+        assertThat(ParallelZipWriter.entryName("my-bucket", "a/b/file.txt")).isEqualTo("my-bucket/a/b/file.txt");
+        assertThat(ParallelZipWriter.entryName("my-bucket", "README")).isEqualTo("my-bucket/README");
     }
 
     @Test
-    @DisplayName("zipEntryName drops empty, dot and dot-dot segments so entries stay inside the bucket folder")
-    void zipEntryNameSanitizesSegments() {
-        assertThat(CartController.zipEntryName("b", "../../etc/passwd")).isEqualTo("b/etc/passwd");
-        assertThat(CartController.zipEntryName("b", "/abs/file")).isEqualTo("b/abs/file");
-        assertThat(CartController.zipEntryName("b", "a//./c")).isEqualTo("b/a/c");
-        assertThat(CartController.zipEntryName("b", "a\\b.txt")).isEqualTo("b/a/b.txt");
+    @DisplayName("entryName drops empty, dot and dot-dot segments so entries stay inside the bucket folder")
+    void entryNameSanitizesSegments() {
+        assertThat(ParallelZipWriter.entryName("b", "../../etc/passwd")).isEqualTo("b/etc/passwd");
+        assertThat(ParallelZipWriter.entryName("b", "/abs/file")).isEqualTo("b/abs/file");
+        assertThat(ParallelZipWriter.entryName("b", "a//./c")).isEqualTo("b/a/c");
+        assertThat(ParallelZipWriter.entryName("b", "a\\b.txt")).isEqualTo("b/a/b.txt");
     }
 
     @Test
-    @DisplayName("zipEntryName returns null for folder markers and keys without a file name")
-    void zipEntryNameSkipsNonFiles() {
-        assertThat(CartController.zipEntryName("b", "folder/")).isNull();
-        assertThat(CartController.zipEntryName("b", "")).isNull();
-        assertThat(CartController.zipEntryName("b", "..")).isNull();
+    @DisplayName("entryName returns null for folder markers and keys without a file name")
+    void entryNameSkipsNonFiles() {
+        assertThat(ParallelZipWriter.entryName("b", "folder/")).isNull();
+        assertThat(ParallelZipWriter.entryName("b", "")).isNull();
+        assertThat(ParallelZipWriter.entryName("b", "..")).isNull();
     }
 }

@@ -12,6 +12,7 @@ import java.io.SequenceInputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.StringJoiner;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -75,6 +76,29 @@ final class ParallelZipWriter implements AutoCloseable {
     /** Download worker count derived from the configured query parallelism. */
     static int workerCount(int queryParallelism) {
         return Math.min(MAX_WORKERS, Math.max(MIN_WORKERS, queryParallelism));
+    }
+
+    /**
+     * ZIP entry name for a key: {@code <bucket>/<key>}, so the archive mirrors the bucket.
+     * Backslashes become slashes; empty, {@code .} and {@code ..} segments are dropped so no
+     * entry can escape the bucket folder. Returns {@code null} for keys that are not files
+     * (empty keys and folder markers ending in {@code /}).
+     */
+    static String entryName(String bucket, String key) {
+        if (key == null || key.isEmpty() || key.endsWith("/")) {
+            return null;
+        }
+        StringJoiner path = new StringJoiner("/");
+        for (String segment : key.replace('\\', '/').split("/")) {
+            if (!segment.isEmpty() && !segment.equals(".") && !segment.equals("..")) {
+                path.add(segment);
+            }
+        }
+        if (path.length() == 0) {
+            return null;
+        }
+        String bucketFolder = (bucket == null || bucket.isBlank()) ? "bucket" : bucket.replace('/', '_');
+        return bucketFolder + "/" + path;
     }
 
     /**

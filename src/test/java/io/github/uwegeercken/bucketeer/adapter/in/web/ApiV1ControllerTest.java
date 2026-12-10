@@ -183,7 +183,7 @@ class ApiV1ControllerTest {
     }
 
     @Test
-    @DisplayName("download/prefix zips all matching objects preserving their key paths")
+    @DisplayName("download/prefix zips all matching objects as <zip name>/<bucket>/<key>")
     void downloadPrefix() throws Exception {
         stubForbidden();
         when(useCase.fetchAllObjects(eq("serverA"), eq("bucket"), any(), eq(0L), any()))
@@ -206,7 +206,11 @@ class ApiV1ControllerTest {
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getContentType()).startsWith("application/zip");
-        assertThat(response.getHeader("Content-Disposition")).contains(".zip");
+        var disposition = java.util.regex.Pattern
+                .compile("attachment; filename=\"(bucketeer-api-\\d{8}_\\d{6})\\.zip\"")
+                .matcher(response.getHeader("Content-Disposition"));
+        assertThat(disposition.matches()).isTrue();
+        String root = disposition.group(1);
 
         java.util.List<String> entries = new java.util.ArrayList<>();
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(response.getContentAsByteArray()))) {
@@ -216,7 +220,8 @@ class ApiV1ControllerTest {
                 zis.closeEntry();
             }
         }
-        assertThat(entries).containsExactlyInAnyOrder("data/a.txt", "data/b.txt");
+        assertThat(entries).containsExactlyInAnyOrder(
+                root + "/bucket/data/a.txt", root + "/bucket/data/b.txt");
     }
 
     @Test

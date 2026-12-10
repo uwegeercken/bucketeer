@@ -21,8 +21,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipOutputStream;
 
 /**
@@ -211,17 +213,24 @@ public class ApiV1Controller {
         }
 
         BucketeerController.SearchTarget target = bucketeerController.searchTarget(prefix, key, bucket);
-        String filename = "bucketeer-download-" + LocalDateTime.now().format(TIMESTAMP) + ".zip";
+        // Same layout as the selection ZIP: <zip name>/<bucket>/<key>
+        String rootFolder = "bucketeer-api-" + LocalDateTime.now().format(TIMESTAMP);
+        String filename = rootFolder + ".zip";
         response.setContentType("application/zip");
         response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
         try (ZipOutputStream zos = new ZipOutputStream(response.getOutputStream());
              ParallelZipWriter zipWriter = new ParallelZipWriter(s3StoragePort, zos,
                      ParallelZipWriter.workerCount(appSettings.getQueryParallelism()))) {
+            Set<String> seen = new HashSet<>();
             bucketeerUseCase.fetchAllObjects(server, bucket, target.s3Prefix(), Math.max(0, maxObjects),
                     page -> page.objects().stream()
-                            .filter(obj -> !obj.key().endsWith("/"))
                             .filter(obj -> target.keyFilter() == null || obj.key().equals(target.keyFilter()))
-                            .forEach(obj -> zipWriter.submit(server, bucket, obj.key(), obj.key())));
+                            .forEach(obj -> {
+                                String entryName = ParallelZipWriter.entryName(bucket, obj.key());
+                                if (entryName != null && seen.add(entryName)) {
+                                    zipWriter.submit(server, bucket, obj.key(), rootFolder + "/" + entryName);
+                                }
+                            }));
             zipWriter.finish();
         } catch (Exception e) {
             log.error("Failed to create prefix download for {}/{}: {}", server, bucket, e.getMessage());

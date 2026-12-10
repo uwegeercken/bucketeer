@@ -759,7 +759,7 @@ public class CartController {
             Set<String> seen = new HashSet<>();
             for (CartBatch batch : batches) {
                 Consumer<String> submit = key -> {
-                    String entryName = zipEntryName(batch.bucket(), key);
+                    String entryName = ParallelZipWriter.entryName(batch.bucket(), key);
                     if (entryName != null && seen.add(entryName)) {
                         zipWriter.submit(batch.serverName(), batch.bucket(), key, rootFolder + "/" + entryName);
                     }
@@ -774,29 +774,6 @@ public class CartController {
         } catch (Exception e) {
             log.error("Failed to create zip download: {}", e.getMessage());
         }
-    }
-
-    /**
-     * ZIP entry name for a key: {@code <bucket>/<key>}, so the archive mirrors the bucket.
-     * Backslashes become slashes; empty, {@code .} and {@code ..} segments are dropped so no
-     * entry can escape the bucket folder. Returns {@code null} for keys that are not files
-     * (empty keys and folder markers ending in {@code /}).
-     */
-    static String zipEntryName(String bucket, String key) {
-        if (key == null || key.isEmpty() || key.endsWith("/")) {
-            return null;
-        }
-        StringJoiner path = new StringJoiner("/");
-        for (String segment : key.replace('\\', '/').split("/")) {
-            if (!segment.isEmpty() && !segment.equals(".") && !segment.equals("..")) {
-                path.add(segment);
-            }
-        }
-        if (path.length() == 0) {
-            return null;
-        }
-        String bucketFolder = (bucket == null || bucket.isBlank()) ? "bucket" : bucket.replace('/', '_');
-        return bucketFolder + "/" + path;
     }
 
     public record CartItemRequest(
